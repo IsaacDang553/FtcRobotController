@@ -1,0 +1,32 @@
+Merge the TeamCode folder from this ZIP into your Android Studio project root.
+The three Java files belong in:
+TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/
+
+Keep the exact filenames included in this ZIP. Each class now includes its
+own drive setup and does not require RobotTuningSupport.java.
+All three use the existing MecanumDrive motor/encoder directions and IMU.
+
+Replace the copies of these three tests you added earlier.
+LateralPushTest.java contains class LateralPushTest.
+AngularRampLogger.java contains class AngularRampLogger.
+ManualFeedforwardTuner.java contains class ManualFeedforwardTuner.
+
+If AngularRampTest.java contains another class AngularRampLogger, remove
+that mistakenly named duplicate file. If you installed the combined
+RobotRoadRunnerTuning.java, remove that old registration file to prevent
+duplicate Driver Station names. RobotTuningSupport.java can be removed if
+only the previous versions of these three files used it.
+
+Keep existing ForwardPushTest, ManualFeedbackTuner, and TuningOpModes.
+Build and upload TeamCode. The entries are:
+Robot - Lateral Push Test
+Robot - Angular Ramp Logger
+Robot - Feedforward Tuner
+
+The angular and feedforward tests move the robot after START.
+Calibration order: measured forward scale, measured lateral scale,
+angular ramp analysis, feedforward, then feedback/position correction.
+
+Validated with Java 8 target, FTC SDK 12, and the installed Road Runner
+library APIs. Each new tuner also compiles independently without the
+shared support file. No physical robot test or full APK build was run.

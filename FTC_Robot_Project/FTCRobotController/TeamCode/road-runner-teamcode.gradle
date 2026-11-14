@@ -1,0 +1,32 @@
+// Applied by the project-level build.gradle supplied with this package.
+// Keep the existing TeamCode/build.gradle and FTC SDK dependencies.
+def roadRunnerTeamCode = project(':TeamCode')
+def roadRunnerDependencies = [
+    'com.acmerobotics.roadrunner:ftc:0.1.25',
+    'com.acmerobotics.roadrunner:core:1.0.1',
+    'com.acmerobotics.roadrunner:actions:1.0.1',
+    'com.acmerobotics.dashboard:dashboard:0.5.1'
+]
+
+def addRoadRunnerDependencies = {
+    roadRunnerDependencies.each { coordinate ->
+        def parts = coordinate.tokenize(':')
+        def matches = roadRunnerTeamCode.configurations.getByName('implementation')
+                .dependencies.findAll { it.group == parts[0] && it.name == parts[1] }
+        if (matches.any { it.version != parts[2] }) {
+            throw new IllegalStateException('Conflicting Road Runner dependency in TeamCode: '
+                    + coordinate + '. Match or remove its older declaration in TeamCode/build.gradle.')
+        }
+        if (matches.isEmpty()) {
+            roadRunnerTeamCode.dependencies.add('implementation', coordinate)
+        }
+    }
+}
+
+// withPlugin runs after the plugin has created the implementation configuration.
+roadRunnerTeamCode.pluginManager.withPlugin('com.android.application') {
+    addRoadRunnerDependencies()
+}
+roadRunnerTeamCode.pluginManager.withPlugin('com.android.library') {
+    addRoadRunnerDependencies()
+}
