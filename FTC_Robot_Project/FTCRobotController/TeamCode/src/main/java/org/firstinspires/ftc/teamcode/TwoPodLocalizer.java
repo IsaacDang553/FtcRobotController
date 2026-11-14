@@ -20,9 +20,10 @@ public final class TwoPodLocalizer implements Localizer {
         public boolean reverseForward = true;
         public boolean reverseSideways = true;
 
-        // Measured from the center of the drive-wheel rectangle.
-        public double forwardPodLeftOffset = -0.5;
-        public double sidewaysPodForwardOffset = 3.75;
+        // Effective offsets in inches, fitted from centered left and right turns.
+        // Positive offsets point left for the forward pod and forward for the sideways pod.
+        public double forwardPodLeftOffset = -0.12;
+        public double sidewaysPodForwardOffset = -3.43;
     }
 
     public static Params PARAMS = new Params();
