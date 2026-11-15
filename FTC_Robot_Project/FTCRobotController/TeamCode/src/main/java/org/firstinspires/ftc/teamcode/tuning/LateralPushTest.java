@@ -4,6 +4,7 @@ import com.acmerobotics.roadrunner.Pose2d;
 import com.acmerobotics.roadrunner.ftc.Encoder;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -51,6 +52,7 @@ import org.firstinspires.ftc.teamcode.MecanumDrive;
  * Physical testing is still required for the strafing gains. The learned sign
  * applies to this test and does not validate the main drive's IMU orientation.
  */
+@Disabled // Keep available for drive-encoder calibration.
 @Autonomous(name = "Robot - Strafe IMU Test V6", group = "Team")
 public class LateralPushTest extends LinearOpMode {
     private static final double TEST_POWER = 0.50;

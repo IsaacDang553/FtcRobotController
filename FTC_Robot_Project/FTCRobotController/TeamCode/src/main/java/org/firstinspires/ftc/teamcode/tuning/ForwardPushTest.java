@@ -6,6 +6,7 @@ import com.acmerobotics.roadrunner.Pose2d;
 import com.acmerobotics.roadrunner.ftc.Encoder;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -39,6 +40,7 @@ import java.util.List;
  * The learned sign applies only to this test. It does not validate or change
  * MecanumDrive's IMU mounting orientation for later Road Runner trajectories.
  */
+@Disabled // Keep available for drive-encoder calibration.
 @Autonomous(name = "Robot - Forward IMU Test V2", group = "Team")
 public class ForwardPushTest extends LinearOpMode {
     private static final double TEST_POWER = 0.15;

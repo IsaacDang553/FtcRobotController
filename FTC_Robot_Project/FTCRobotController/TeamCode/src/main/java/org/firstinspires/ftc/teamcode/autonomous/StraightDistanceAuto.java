@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.autonomous;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -33,6 +34,7 @@ import java.util.List;
  *
  * Measure actual floor travel in both directions. See docs/STRAIGHT_DISTANCE_TEST.md.
  */
+@Disabled // Keep available for drive-encoder calibration.
 @Autonomous(name = "Robot - Distance IMU Test", group = "Team")
 public class StraightDistanceAuto extends LinearOpMode {
     static final double INCHES_PER_TICK = 11.0 / 436.75;
