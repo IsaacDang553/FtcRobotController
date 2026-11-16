@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.diagnostics;
 
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.IMU;
@@ -22,6 +23,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
  * When level, pitch and roll should both be near zero. A zeros heading again.
  * If these checks fail, resolve Hub orientation before testing motor motion.
  */
+@Disabled
 @TeleOp(name = "Robot - IMU Check", group = "Team")
 public class RobotImuCheck extends LinearOpMode {
     private static final RevHubOrientationOnRobot.LogoFacingDirection LOGO_DIRECTION =

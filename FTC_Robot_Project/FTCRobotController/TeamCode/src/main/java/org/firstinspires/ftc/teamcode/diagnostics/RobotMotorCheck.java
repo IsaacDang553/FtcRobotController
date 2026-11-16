@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.diagnostics;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -40,6 +41,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
  * A spinning wheel with no count change needs its encoder connection checked.
  * These test directions do not configure Road Runner's separate encoder wrappers.
  */
+@Disabled
 @TeleOp(name = "Robot - Motor Check", group = "Team")
 public class RobotMotorCheck extends LinearOpMode {
     private static final double TEST_POWER = 0.15;

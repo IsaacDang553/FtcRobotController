@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.diagnostics;
 
 import com.acmerobotics.roadrunner.Pose2d;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.IMU;
@@ -10,6 +11,7 @@ import org.firstinspires.ftc.teamcode.MecanumDrive;
 import org.firstinspires.ftc.teamcode.TwoPodLocalizer;
 
 /** Checks the same pod pose estimate used by Road Runner. Motors stay idle. */
+@Disabled
 @TeleOp(name = "Robot - Odometry Pose Test", group = "Testing")
 public final class OdometryPoseTest extends LinearOpMode {
     private static final Pose2d ORIGIN = new Pose2d(0, 0, 0);

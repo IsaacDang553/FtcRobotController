@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.diagnostics;
 
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -27,6 +28,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
  * changes to MecanumDrive.java. A label describes the expected motion only:
  * physical wheel location, forward rotation and roller layout must be verified.
  */
+@Disabled
 @TeleOp(name = "Robot - Drive Commissioning", group = "Preparation")
 public class DriveCommissioningTest extends LinearOpMode {
     static final String[] NAMES = {"frontLeft", "backLeft", "frontRight", "backRight"};

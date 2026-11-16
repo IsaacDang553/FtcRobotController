@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.autonomous;
 
 import com.acmerobotics.roadrunner.Pose2d;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
@@ -10,6 +11,7 @@ import org.firstinspires.ftc.teamcode.OdometryMotion.Move;
 import org.firstinspires.ftc.teamcode.OdometryMotion.Result;
 
 /** An L-shaped test with one pose origin for the entire route. */
+@Disabled
 @Autonomous(name = "Robot - Odometry Route Test", group = "Odometry")
 public final class OdometryRouteTest extends LinearOpMode {
     private static final Pose2d ORIGIN = new Pose2d(0, 0, 0);

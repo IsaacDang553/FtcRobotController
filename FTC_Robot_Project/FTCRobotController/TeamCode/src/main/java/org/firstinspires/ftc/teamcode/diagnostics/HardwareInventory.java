@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.diagnostics;
 
 import com.qualcomm.hardware.lynx.LynxModule;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -22,6 +23,7 @@ import java.util.TreeSet;
  * Direction/mode are the current SDK state, not recovered settings from a
  * previous Blocks OpMode. Obtain that OpMode's Java view for its actual setup.
  */
+@Disabled
 @TeleOp(name = "Robot - Hardware Inventory", group = "Preparation")
 public class HardwareInventory extends LinearOpMode {
     private static final class Entry {

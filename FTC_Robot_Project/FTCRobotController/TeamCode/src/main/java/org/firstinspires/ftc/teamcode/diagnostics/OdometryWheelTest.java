@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.diagnostics;
 
 import com.qualcomm.hardware.lynx.LynxModule;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.configuration.LynxConstants;
@@ -8,6 +9,7 @@ import com.qualcomm.robotcore.hardware.configuration.LynxConstants;
 import java.util.List;
 
 /** Reads the two tracking wheels by hub and encoder port. Push the robot by hand. */
+@Disabled
 @TeleOp(name = "Robot - Odometry Pod Test", group = "Testing")
 public class OdometryWheelTest extends LinearOpMode {
     private static final int FORWARD_PORT = 1;
