@@ -7,8 +7,8 @@ Copy the `TeamCode` folder in this ZIP into the root of your Android Studio FTC 
 | OpMode | Controls and behavior |
 |---|---|
 | **Advanced - Route Auto** | During INIT, D-pad left selects straight 24 inches, up and down select mirrored 36-inch S-curves, and right selects score and park. START runs the selected route once. Gamepad 1 BACK cancels. |
-| **Advanced - Aim and Drive** | Gamepad 1 left stick drives, right stick turns, LB holds AprilTag aim, and RB slows the drive. Press X at rest to save the current pose. Press Y at rest to drive back to it. Either stick or LB cancels the return. |
-| **Advanced - Flywheel RPM Test** | On gamepad 1, release LB and use D-pad up or down to change the setpoint in 100 RPM steps. Hold LB to spin. Telemetry shows measured RPM, time to reach speed, and battery voltage. |
+| **Advanced - Aim and Drive** | Gamepad 1 left stick drives, right stick turns, LB holds AprilTag aim, and RB slows the drive. Press X at rest to save the current pose. Press Y at rest to drive back to it. Either stick or LB cancels the return. Gamepad 2 RB toggles the flywheel RPM hold. |
+| **Advanced - Flywheel RPM Test** | Hold gamepad 1 LB to spin. Release LB to select RPM, enter shot distance, or change the ramp rate. The test records spin-up and can record shot results with a configured feeder. |
 | **Robot - Launcher Motor Test** | On gamepad 1, D-pad left/right selects `launch1`/`launch2`. Hold LB for a short motor pulse. Both encoder deltas appear under Last pulse. |
 
 ## Start on the mat
@@ -24,10 +24,36 @@ Edit `AdvancedSettings.java` before building, or set its values in FTC Dashboard
 - **Camera geometry.** The defaults are `Webcam 1` and a level, rear-facing webcam. Measure `CAMERA_FORWARD` and `CAMERA_LEFT` from the chassis center to the lens, and `LAUNCHER_FORWARD` and `LAUNCHER_LEFT` to the exit. An item 4 inches behind center and 1 inch left has forward −4 and left +1. Set the yaw of each in degrees from the fork direction. Measure pitch with positive values when the camera points up. Mount the webcam level side to side.
 - **Pick the target.** For a single practice tag, use `TAG_ID`. For a printed tag, set `TAG_SIZE_INCHES` to the measured black square width. SDK 12 assumes 2 inches for tag 583. Set `TAG_SIZE_INCHES = 4.0` if you printed the 4-inch tag from the older sample sheet and it measures 4 inches. For a BIOBUZZ scoring cluster, set `TAG_CLUSTER` to `RED SCORING` or `BLUE SCORING`. If the actual scoring point differs from the tag or cluster center, set `GOAL_FROM_TAG_X` and `GOAL_FROM_TAG_Y` in the taped start axes.
 - **Forward-facing webcam.** Set `CAMERA_YAW = 0` and `USE_MAPPED_GOAL = true`. Measure the visible reference tag's center and the scoring point in the same start coordinate frame. Enter those values in `REFERENCE_TAG_X/Y` and `MAPPED_GOAL_X/Y`. The tracker uses the measured offset between the two points.
-- **Flywheel.** The bench settings use `launch1` and 28 encoder ticks per flywheel turn, measured from 84 ticks over three turns. The RPM test starts at 500 RPM with a 600 RPM setpoint cap. Run it with the launcher empty and record target RPM, actual RPM, and time to speed.
+- **Flywheel.** The bench settings use `launch1` and 28 encoder ticks per flywheel turn, measured from 84 ticks over three turns. The default cap is 600 RPM. `RPM_TOLERANCE` sets the maximum error allowed for readiness, also limited to 10% of the target, and `RPM_SETTLE_SECONDS` sets how long measured RPM must stay in that band.
 - **Transfer.** The feed code expects a servo pusher. Once installed, set `FEEDER_SERVO` and its measured rest and push positions. `STAGED_BALL_SENSOR` can name a proximity-capable distance sensor installed at the pusher. Leave it blank if the driver verifies the ball is staged.
 
-In **Aim and Drive**, gamepad 2 RB spins the flywheel. A requests one aimed feed pulse while gamepad 1 holds LB. Y requests one manual feed pulse with LB released. Both require a stationary chassis and stable RPM. Gamepad 2 B cancels the wheel and feeder. Release and re-hold RB to spin up again.
+In **Aim and Drive**, tap gamepad 2 RB to hold the selected RPM or turn the flywheel off. Gamepad 2 B stops it and retracts the feeder. D-pad left selects Near (`SHOT_RPM`) and right selects Far (`FAR_SHOT_RPM`). The included 500 and 600 RPM values are bench presets. A requests one aimed feed pulse while gamepad 1 holds LB. Y requests one manual feed pulse with LB released. Both require a stationary chassis and stable RPM. After each feed cycle, the wheel must settle at speed again.
+
+## Tune and record flywheel RPM
+
+1. Open **Advanced - Flywheel RPM Test** with the launcher empty. On gamepad 1, release LB and use D-pad up/down to change RPM by 50 per press. Hold LB until you see **READY RPM**, then release to stop. BACK exits the test.
+2. Tap RB with LB released to compare the normal ramp with half its rate. The defaults are 1,000 and 500 RPM/s. Compare spin-up time, sampled peak current, and minimum battery voltage at the same setpoint. Current measures electrical load. The optional `FLYWHEEL_CURRENT_LIMIT_AMPS` setting stops the wheel after sustained current above the limit. Its default of 0 keeps current monitoring enabled and leaves the cutoff disabled.
+3. With the feeder installed and configured, tape a repeatable shot location and set its distance using D-pad left/right in 6-inch steps. Hold LB at that mark, tap A when RPM is ready, and tap X for a hit or Y for a miss. Leave LB held through recovery to measure it. Score each result before starting the next shot.
+4. Record several shots per RPM at the same location. The Driver Station compares hit rates for RPMs with at least three scored shots at that distance in the current run. Enter your measured presets in `SHOT_RPM` and `FAR_SHOT_RPM`.
+
+The Control Hub appends to `FIRST/data/FlywheelTuning.csv`. The rows include session and trial IDs, distance, target and measured RPM, ramp setting, spin-up time, RPM drop after a feed, time to recover, sampled peak current, minimum battery voltage, and any driver-marked result. A shot without a hit or miss is saved as `UNSCORED` when you move to the next shot or stop. Over USB with ADB, copy the file using `adb pull /sdcard/FIRST/data/FlywheelTuning.csv`.
+
+## Use the flywheel in FTC Blocks
+
+Build and install this TeamCode in Android Studio, then reopen the FTC Blocks editor. Look under **Java Classes → FlywheelBlocks**.
+
+| Block | Behavior |
+|---|---|
+| `holdFlywheelRpm(rpm, extraRpm)` | Run the flywheel alone. The target stays active between blocks and the motor coasts when the measured RPM exceeds the target by more than the allowed extra RPM. Use 0 as the target to stop. |
+| `setFlywheelRpm(rpm)` | Call after START to hold a target while later blocks run. Use 0 to stop. |
+| `updateFlywheelToggle(rpm, togglePressed, stopPressed)` | Put this in a TeleOp loop and connect gamepad buttons, such as RB to toggle and B to stop. |
+| `flywheelReady()` | Returns true after the measured speed settles. |
+| `waitForFlywheel(seconds)` | Waits for readiness and returns false if the wheel must stop on timeout. |
+| `tryFeedOneBall()` | Requests one feeder cycle and reports acceptance. Use a single call per shot when the feeder is configured. |
+
+For a flywheel-only Blocks program, call `holdFlywheelRpm(500, 30)` after START and use your own feeder controls. The Hub holds the 500 RPM target as game pieces pass through. If the measured speed exceeds 530 RPM, motor drive pauses until speed falls to 515 RPM or lower, then velocity control resumes. The cutoff reacts to encoder readings, so the highest speed depends on the measured response of the wheel. Use `flywheelReady()` to check whether it has settled again. End the hold with `holdFlywheelRpm(0, 30)` or stop the OpMode.
+
+For an autonomous sequence, call `setFlywheelRpm` after START, run the drive blocks, check `waitForFlywheel`, and request a feed only when ready. Use `setFlywheelRpm(0)` to end the hold when you are done with the wheel. Ending the OpMode stops the wheel and retracts the feeder.
 
 ## Edit the autonomous route
 
@@ -51,4 +77,4 @@ These completed tests carry `@Disabled`. To restore one to the menu, remove its 
 
 ## Verification
 
-The Java sources compile together with your existing TeamCode against the FTC SDK 12 and Road Runner libraries. Desktop simulation checked both mirrored splines, endpoint settling, power limits, stall aborts, save and return, AprilTag tracking and loss, and the flywheel interlocks. Run the mat tests to verify actual camera offset, drive response, flywheel calibration, and feed timing on the robot.
+The Java sources compile together with your existing TeamCode against the FTC SDK 12 and Road Runner libraries. Desktop checks cover route and aim behavior, flywheel spin-up and overspeed recovery, feed interlocks, FTC Blocks method discovery, and CSV trial recording. Use the robot tests to measure actual wheel speed, current, and feed timing.
