@@ -8,7 +8,7 @@ Copy the `TeamCode` folder in this ZIP into the root of your Android Studio FTC 
 |---|---|
 | **Advanced - Route Auto** | During INIT, D-pad left selects straight 24 inches, up and down select mirrored 36-inch S-curves, and right selects score and park. START runs the selected route once. Gamepad 1 BACK cancels. |
 | **Advanced - Aim and Drive** | Gamepad 1 left stick drives, right stick turns, LB holds AprilTag aim, and RB slows the drive. Press X at rest to save the current pose. Press Y at rest to drive back to it. Either stick or LB cancels the return. Gamepad 2 RB toggles the flywheel RPM hold. |
-| **Advanced - Flywheel RPM Test** | Hold gamepad 1 LB to spin. Release LB to select RPM, enter shot distance, or change the ramp rate. The test records spin-up and can record shot results with a configured feeder. |
+| **Advanced - Flywheel RPM Test** | Hold gamepad 1 LB to spin. A requests one shot and B starts a three-shot test. Release LB to adjust RPM, shot distance, or recovery assist. X/Y records hits and misses. |
 | **Robot - Launcher Motor Test** | On gamepad 1, D-pad left/right selects `launch1`/`launch2`. Hold LB for a short motor pulse. Both encoder deltas appear under Last pulse. |
 
 ## Start on the mat
@@ -27,22 +27,42 @@ Edit `AdvancedSettings.java` before building, or set its values in FTC Dashboard
 - **Flywheel.** The bench settings use `launch1` in `REVERSE` and 28 encoder ticks per flywheel turn, measured from 84 ticks over three turns. The default target limit is 6,000 RPM in Java and Blocks. Use the measured RPM to check what your flywheel can reach and hold. `RPM_TOLERANCE` sets the maximum error allowed for readiness, also limited to 10% of the target, and `RPM_SETTLE_SECONDS` sets how long measured RPM must stay in that band.
 - **Transfer.** The feed code expects a servo pusher. Once installed, set `FEEDER_SERVO` and its measured rest and push positions. `STAGED_BALL_SENSOR` can name a proximity-capable distance sensor installed at the pusher. Leave it blank if the driver verifies the ball is staged.
 
-In **Aim and Drive**, tap gamepad 2 RB to hold the selected RPM or turn the flywheel off. Gamepad 2 B stops it and retracts the feeder. D-pad left selects Near (`SHOT_RPM`) and right selects Far (`FAR_SHOT_RPM`). The included 500 and 600 RPM values are bench presets. A requests one aimed feed pulse while gamepad 1 holds LB. Y requests one manual feed pulse with LB released. Both require a stationary chassis and stable RPM. After each feed cycle, the wheel must settle at speed again.
+In **Aim and Drive**, tap gamepad 2 RB to hold the selected RPM or turn the flywheel off. Gamepad 2 B stops it and retracts the feeder. D-pad left selects `SHOT_RPM` and right selects `FAR_SHOT_RPM`. The default `SHOT_RPM` is 2,250 RPM from your successful single shots at the end wall. The second preset is still a 600 RPM bench value. A requests one aimed feed pulse while gamepad 1 holds LB. Y requests one manual feed pulse with LB released. Both require a stationary chassis and stable RPM. After each feed cycle, the wheel must settle at speed again.
 
 ## Tune and record flywheel RPM
 
-1. Open **Advanced - Flywheel RPM Test** with the launcher empty. On gamepad 1, release LB and tap D-pad up/down to change the target by 25 RPM. Hold up/down to repeat the steps. Hold LB until you see **READY RPM**, then release to stop. BACK exits the test.
-2. Tap RB with LB released to compare the normal ramp with half its rate. The defaults are 1,000 and 500 RPM/s. Compare spin-up time, sampled peak current, and minimum battery voltage at the same setpoint. Current measures electrical load. The optional `FLYWHEEL_CURRENT_LIMIT_AMPS` setting stops the wheel after sustained current above the limit. Its default of 0 keeps current monitoring enabled and leaves the cutoff disabled.
-3. Tape a repeatable shot location and enter its distance using D-pad left/right in 6-inch steps. Hold LB until you see **READY RPM**. Feed one game ball with your setup, or tap A if you configured the pusher for this test. Tap X for a hit or Y for a miss while LB is held. The test saves the result and any sampled RPM recovery. Score each ball before feeding another.
-4. Record several shots per RPM at the same location. The Driver Station compares hit rates for RPMs with at least three scored shots at that distance in the current run. Enter your measured presets in `SHOT_RPM` and `FAR_SHOT_RPM`.
+Open **Advanced - Flywheel RPM Test**. The starting target is 2,250 RPM. Enter the measured end-wall shooting distance before recording trials. The running display shows tolerance, target RPM, actual RPM with READY or WAIT, shot distance, the selected test, and log status.
 
-The Control Hub appends to `FIRST/data/FlywheelTuning.csv`. Logs created before the flywheel direction was recorded are replaced once on initialization. Rows include session and trial IDs, distance, target and measured RPM, ramp setting, spin-up time, RPM drop after a feed, time to recover, sampled peak current, minimum battery voltage, any driver-marked result, and the configured flywheel direction. A pusher trial without a hit or miss is saved as `UNSCORED` when you move to the next shot or stop. Over USB with ADB, copy the file using `adb pull /sdcard/FIRST/data/FlywheelTuning.csv`.
+| Gamepad 1 | Control |
+|---|---|
+| Hold LB | Spin at the selected target. Release to stop the wheel and cancel the remaining shots. |
+| D-pad up/down with LB released | Adjust by 25 RPM per step. Hold to repeat. |
+| D-pad left/right with LB released | Adjust the entered shot distance in 6-inch steps. |
+| RB with LB released | Toggle recovery assist for the next test. |
+| A while ready | Request one configured pusher cycle. In a manual three-shot test, press A before feeding each ball. |
+| B while holding LB | Start a three-shot test. |
+| X/Y | Record a hit or miss. After a triple, score the shots in order. |
+| BACK | Stop and exit. |
+
+With a configured pusher, the triple feeds three times and waits for measured speed to settle between feeds. Settling is checked during the pusher's return so a recovered wheel can be used as soon as the feeder is ready. After the third feed, the wheel stays running while LB is held.
+
+With manual feeding, hold LB until READY, press B, then press A before each ball. The test measures the speed dip and recovery before arming the next shot. X or Y can also confirm the shot. An eight-second wait without progress ends the triple. RPM alone measures the load on the wheel. A completed pusher cycle is recorded separately from your hit or miss.
+
+Record repeated trials at the same distance with assist off, then on. Use the RPM drop, recovery time, and hits to choose the mode and setpoint that work on your robot. Enter your measured presets in `SHOT_RPM` and `FAR_SHOT_RPM`.
+
+The Control Hub appends to `FIRST/data/FlywheelTuning.csv`. Existing rows are preserved when the additional columns are added. New rows include the burst and shot numbers, assist setting, RPM tolerance, PIDF values, average RPM, and RPM standard deviation along with the existing target, RPM drop, spin-up and recovery times, current, voltage, and hit or miss. Score a completed triple with X/Y in shot order. Pending results are saved as `UNSCORED` when you stop or begin the next test. Over USB with ADB, copy the file using `adb pull /sdcard/FIRST/data/FlywheelTuning.csv`.
 
 For a ball fed outside the test's pusher, the X or Y mark saves a `MANUAL_SHOT` row. The RPM and electrical samples span the interval from ready speed or the previous mark through the current result and any recovery. An observed drop below ready speed supplies a recovery time.
 
+The default readiness tolerance is ±30 RPM, limited further to 10% at very low targets. The wheel must remain inside that band for 0.22 seconds. Raw encoder readings determine readiness.
+
+Recovery assist starts only after a wheel that was at speed drops below the ready band. It briefly adds up to `FLYWHEEL_RECOVERY_EXTRA_RPM` to the velocity command, also limited to 10% of the target and the 6,000 RPM ceiling. It ends when speed returns to the ready band or `FLYWHEEL_RECOVERY_SECONDS` elapses. The starting settings are 100 extra RPM and 0.12 seconds. Assistance starts disabled so the recorded trials can establish its effect on your wheel.
+
+For further tuning, enter measured velocity-loop coefficients in `FLYWHEEL_PID_P/I/D/F` and enable `USE_CUSTOM_FLYWHEEL_PIDF` before INIT. The test logs the coefficients the Hub reports. The default uses the Hub's existing coefficients. PIDF tuning and actual recovery need verification on the robot. [FTC PIDF documentation](https://ftc-docs.firstinspires.org/en/latest/programming_resources/shared/pidf_coefficients/pidf-coefficients.html)
+
 ## Use the flywheel in FTC Blocks
 
-Build and install this TeamCode in Android Studio, then reopen the FTC Blocks editor. Look under **Java Classes → FlywheelBlocks**.
+Build and install this TeamCode in Android Studio, then reopen the FTC Blocks editor. Look under **Java Classes → RPM**. In saved programs, replace flywheel blocks from the previous category with the matching RPM blocks.
 
 | Block | Behavior |
 |---|---|
@@ -50,10 +70,13 @@ Build and install this TeamCode in Android Studio, then reopen the FTC Blocks ed
 | `setFlywheelRpm(rpm)` | Call after START to hold a target while later blocks run. Use 0 to stop. |
 | `updateFlywheelToggle(rpm, togglePressed, stopPressed)` | Put this in a TeleOp loop and connect gamepad buttons, such as RB to toggle and B to stop. |
 | `flywheelReady()` | Returns true after the measured speed settles. |
+| `showRpm()` | Shows tolerance, target RPM, and actual RPM with a shot cue. Call near the end of the active loop to refresh the Driver Station display. |
 | `waitForFlywheel(seconds)` | Waits for readiness and returns false if the wheel must stop on timeout. |
 | `tryFeedOneBall()` | Requests one feeder cycle and reports acceptance. Use a single call per shot when the feeder is configured. |
 
 For a flywheel-only Blocks program, call `holdFlywheelRpm(500, 30)` after START and use your own feeder controls. The Hub holds the 500 RPM target as game pieces pass through. If the measured speed exceeds 530 RPM, motor drive pauses until speed falls to 515 RPM or lower, then velocity control resumes. The cutoff reacts to encoder readings, so the highest speed depends on the measured response of the wheel. Use `flywheelReady()` to check whether it has settled again. End the hold with `holdFlywheelRpm(0, 30)` or stop the OpMode.
+
+For a live RPM cue, place `showRpm()` near the end of your active loop. The **Actual RPM** row shows **READY** once the speed settles and **WAIT** during spin-up, overspeed, or recovery. At 500 target RPM and 30 extra RPM, the tolerance is ±30 RPM with the default 0.22-second settling time.
 
 For an autonomous sequence, call `setFlywheelRpm` after START, run the drive blocks, check `waitForFlywheel`, and request a feed only when ready. Use `setFlywheelRpm(0)` to end the hold when you are done with the wheel. Ending the OpMode stops the wheel and retracts the feeder.
 
@@ -79,4 +102,4 @@ These completed tests carry `@Disabled`. To restore one to the menu, remove its 
 
 ## Verification
 
-The Java sources compile together with your existing TeamCode against the FTC SDK 12 and Road Runner libraries. Desktop checks cover route and aim behavior, flywheel spin-up and overspeed recovery, feed interlocks, FTC Blocks method discovery, and CSV trial recording. Use the robot tests to measure actual wheel speed, current, and feed timing.
+The Java sources compile together with your existing TeamCode against the FTC SDK 12 and Road Runner libraries. Desktop checks cover the gamepad workflows for manual and pusher triples, the three-feed limit, release and timeout behavior, recovery assistance, and preserving old CSV records during the upgrade. Use robot trials to measure RPM consistency, shot results, and recovery time.

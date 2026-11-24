@@ -42,13 +42,21 @@ public final class AdvancedSettings {
     public static DcMotorSimple.Direction FLYWHEEL_DIRECTION = DcMotorSimple.Direction.REVERSE;
     public static double WHEEL_TICKS_PER_REV = 28.0;
     public static double MAX_WHEEL_RPM = 6000.0;
-    public static double SHOT_RPM = 500.0;
+    public static double SHOT_RPM = 2250.0;
     public static double FAR_SHOT_RPM = 600.0;
-    public static double RPM_TOLERANCE = 75.0;
+    public static double RPM_TOLERANCE = 30.0;
     public static double RPM_SETTLE_SECONDS = 0.22;
     public static double FLYWHEEL_RAMP_RPM_PER_SECOND = 1000.0; // 0 applies the setpoint immediately
     public static double FLYWHEEL_CURRENT_LIMIT_AMPS = 0.0; // 0 enables telemetry alone
     public static double FLYWHEEL_CURRENT_LIMIT_SECONDS = 0.35;
+    public static boolean USE_CUSTOM_FLYWHEEL_PIDF = false;
+    public static double FLYWHEEL_PID_P = 0.0;
+    public static double FLYWHEEL_PID_I = 0.0;
+    public static double FLYWHEEL_PID_D = 0.0;
+    public static double FLYWHEEL_PID_F = 0.0;
+    public static boolean FLYWHEEL_RECOVERY_ASSIST = false;
+    public static double FLYWHEEL_RECOVERY_EXTRA_RPM = 100.0;
+    public static double FLYWHEEL_RECOVERY_SECONDS = 0.12;
     public static double RPM_TEST_STEP = 25.0;
     public static double RPM_TEST_DISTANCE_INCHES = 48.0;
     // The transfer can be commissioned independently as a servo pusher.

@@ -7,8 +7,6 @@ import com.qualcomm.robotcore.eventloop.opmode.OpModeManagerNotifier;
 import com.qualcomm.robotcore.util.RobotLog;
 
 import org.firstinspires.ftc.robotcore.external.BlocksOpModeCompanion;
-import org.firstinspires.ftc.robotcore.external.ExportClassToBlocks;
-import org.firstinspires.ftc.robotcore.external.ExportToBlocks;
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 
 import java.util.concurrent.Executors;
@@ -17,7 +15,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** One flywheel controller for the active Blocks OpMode. */
-@ExportClassToBlocks
 public final class FlywheelBlocks extends BlocksOpModeCompanion {
     private static final String LOG_TAG = "FlywheelBlocks";
     private static final AtomicReference<Session> ACTIVE = new AtomicReference<>();
@@ -25,11 +22,6 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
     private FlywheelBlocks() {
     }
 
-    @ExportToBlocks(
-            tooltip = "Start holding a flywheel RPM and continue to the next block. Use 0 to stop.",
-            comment = "Call after wait for start. The speed stays selected while other blocks run.",
-            parameterLabels = {"Target RPM"}
-    )
     public static void setFlywheelRpm(double rpm) {
         Session session = getSession(rpm != 0, true);
         if (session != null) {
@@ -37,11 +29,6 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
         }
     }
 
-    @ExportToBlocks(
-            tooltip = "Hold the launcher RPM. Pause drive if measured speed exceeds the allowed extra RPM.",
-            comment = "Call after wait for start. The target stays active as other blocks run. Target RPM 0 stops.",
-            parameterLabels = {"Target RPM", "Allowed Extra RPM"}
-    )
     public static void holdFlywheelRpm(double rpm, double extraRpm) {
         if (rpm == 0) {
             setFlywheelRpm(0);
@@ -61,11 +48,6 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
         }
     }
 
-    @ExportToBlocks(
-            tooltip = "Toggle a preset RPM on a new button press. The stop input turns the wheel off.",
-            comment = "Place this in the active TeleOp loop. Connect the toggle and stop gamepad buttons.",
-            parameterLabels = {"Preset RPM", "Toggle pressed", "Stop pressed"}
-    )
     public static void updateFlywheelToggle(double rpm, boolean togglePressed, boolean stopPressed) {
         Session session = getSession(true, true);
         if (session != null) {
@@ -73,17 +55,23 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
         }
     }
 
-    @ExportToBlocks(tooltip = "Report whether the wheel is settled at its target RPM.")
     public static boolean flywheelReady() {
         Session session = getSession(false, false);
         return session != null && session.ready();
     }
 
-    @ExportToBlocks(
-            tooltip = "Wait for the current RPM target. Return false and stop the wheel on timeout.",
-            comment = "Set a target with holdFlywheelRpm or setFlywheelRpm before calling this block.",
-            parameterLabels = {"Timeout (seconds)"}
-    )
+    public static void showFlywheelShotTelemetry() {
+        LinearOpMode owner = linearOpMode;
+        if (owner == null || !owner.isStarted() || owner.isStopRequested()) {
+            return;
+        }
+        Session session = getSession(false, false);
+        if (session == null || !session.addShotTelemetry()) {
+            owner.telemetry.addData("Flywheel", "OFF");
+        }
+        owner.telemetry.update();
+    }
+
     public static boolean waitForFlywheel(double timeoutSeconds) {
         Session session = getSession(false, false);
         if (session == null || !Double.isFinite(timeoutSeconds) || timeoutSeconds <= 0) {
@@ -103,10 +91,6 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
         return false;
     }
 
-    @ExportToBlocks(
-            tooltip = "Request one configured feeder cycle. Return true when the request is accepted.",
-            comment = "Use one call per button press. Requires settled RPM and a staged ball if a sensor is configured."
-    )
     public static boolean tryFeedOneBall() {
         Session session = getSession(false, false);
         return session != null && session.requestFeed();
@@ -197,11 +181,18 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
                 requestedRpm = rpm;
                 shooter.update(seconds(), requestedRpm, true, false);
             }
-            shooter.show(owner.telemetry);
         }
 
         synchronized boolean ready() {
             return usable() && shooter.rpmReady();
+        }
+
+        synchronized boolean addShotTelemetry() {
+            if (!usable()) {
+                return false;
+            }
+            shooter.showShotTelemetry(owner.telemetry);
+            return true;
         }
 
         synchronized boolean waiting() {
@@ -213,7 +204,6 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
                 return false;
             }
             shooter.update(seconds(), requestedRpm, true, true);
-            shooter.show(owner.telemetry);
             return shooter.feeding();
         }
 

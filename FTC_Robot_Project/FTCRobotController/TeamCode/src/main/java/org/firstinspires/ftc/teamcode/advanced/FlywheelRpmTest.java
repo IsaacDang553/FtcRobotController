@@ -12,9 +12,15 @@ import org.firstinspires.ftc.teamcode.advanced.FlywheelTrialLog.Result;
 import org.firstinspires.ftc.teamcode.advanced.FlywheelTrialLog.Score;
 import org.firstinspires.ftc.teamcode.advanced.FlywheelTrialLog.Trial;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+
 @TeleOp(name = "Advanced - Flywheel RPM Test", group = "Advanced")
 public final class FlywheelRpmTest extends LinearOpMode {
-    private static final double DISTANCE_STEP_INCHES = 6;
+    private static final double DISTANCE_STEP_INCHES = 1;
+    private static final double DISTANCE_REPEAT_DELAY_SECONDS = 0.35;
+    private static final double DISTANCE_REPEAT_INTERVAL_SECONDS = 0.10;
+    private static final double TOLERANCE_STEP_RPM = 10;
     private static final double RPM_REPEAT_DELAY_SECONDS = 0.35;
     private static final double RPM_REPEAT_INTERVAL_SECONDS = 0.06;
 
@@ -22,6 +28,8 @@ public final class FlywheelRpmTest extends LinearOpMode {
     private Trial shot;
     private Trial manualShot;
     private double manualDipSince = Double.NaN;
+    private final FlywheelBurst burst = new FlywheelBurst();
+    private final Deque<Trial> unscored = new ArrayDeque<>();
 
     @Override
     public void runOpMode() throws InterruptedException {
@@ -30,8 +38,11 @@ public final class FlywheelRpmTest extends LinearOpMode {
             Result finish = Result.ERROR;
             try {
                 telemetry.setMsTransmissionInterval(100);
-                showButtons(shooter);
-                shooter.show(telemetry);
+                showButtons();
+                telemetry.addLine("LB released | D-pad up/down RPM | left/right distance 1 in (hold)");
+                telemetry.addLine("Stick clicks: left tolerance -10 | right +10 RPM | RB assist");
+                telemetry.addData("Feed", shooter.canFeed() ? "Pusher configured" : "Manual feed | B then A before each ball");
+                shooter.showShotTelemetry(telemetry);
                 telemetry.update();
                 waitForStart();
                 runTrials(shooter, log);
@@ -43,6 +54,7 @@ public final class FlywheelRpmTest extends LinearOpMode {
                     stopMeasurement(log, finish);
                     saveShot(log);
                     finishManualShot(log, finish);
+                    flushUnscored(log);
                 }
             }
         }
@@ -54,9 +66,10 @@ public final class FlywheelRpmTest extends LinearOpMode {
         double minRpm = Math.min(step, maxRpm);
         double rpm = Math.max(minRpm, Math.min(maxRpm, positiveOr(AdvancedSettings.SHOT_RPM, step)));
         double distance = positiveOr(AdvancedSettings.RPM_TEST_DISTANCE_INCHES, 48);
-        double standardRamp = AdvancedSettings.FLYWHEEL_RAMP_RPM_PER_SECOND;
-        double ramp = standardRamp;
+        double tolerance = positiveOr(AdvancedSettings.RPM_TOLERANCE, 30);
+        double ramp = AdvancedSettings.FLYWHEEL_RAMP_RPM_PER_SECOND;
         double nextRpmRepeat = Double.POSITIVE_INFINITY;
+        double nextDistanceRepeat = Double.POSITIVE_INFINITY;
         boolean releasedSinceStart = false;
         boolean previouslyPowered = false;
         Gamepad pad = gamepad1;
@@ -70,11 +83,21 @@ public final class FlywheelRpmTest extends LinearOpMode {
             int heldRpmDirection = Boolean.compare(pad.dpad_up, pad.dpad_down);
             boolean left = pad.dpadLeftWasPressed();
             boolean right = pad.dpadRightWasPressed();
-            boolean changeRamp = pad.rightBumperWasPressed();
+            int heldDistanceDirection = Boolean.compare(pad.dpad_right, pad.dpad_left);
+            boolean decreaseTolerance = pad.leftStickButtonWasPressed();
+            boolean increaseTolerance = pad.rightStickButtonWasPressed();
+            boolean changeAssist = pad.rightBumperWasPressed();
             boolean feed = pad.aWasPressed();
+            boolean triple = pad.bWasPressed();
             boolean hit = pad.xWasPressed();
             boolean miss = pad.yWasPressed();
             Outcome mark = hit == miss ? null : (hit ? Outcome.HIT : Outcome.MISS);
+            if (mark != null && !unscored.isEmpty()) {
+                Trial scored = unscored.removeFirst();
+                scored.outcome = mark;
+                log.record(scored);
+                mark = null;
+            }
             Outcome manualMark = shot == null ? mark : null;
 
             if (shot != null && shot.outcome == null) {
@@ -82,6 +105,9 @@ public final class FlywheelRpmTest extends LinearOpMode {
             }
             if (hold || heldRpmDirection == 0) {
                 nextRpmRepeat = Double.POSITIVE_INFINITY;
+            }
+            if (hold || heldDistanceDirection == 0) {
+                nextDistanceRepeat = Double.POSITIVE_INFINITY;
             }
             if (!hold) {
                 releasedSinceStart = true;
@@ -93,27 +119,64 @@ public final class FlywheelRpmTest extends LinearOpMode {
                         nextRpmRepeat = now + (newRpmPress ? RPM_REPEAT_DELAY_SECONDS : RPM_REPEAT_INTERVAL_SECONDS);
                     }
                 }
-                if (left != right) {
-                    distance = Math.max(0, distance + (right ? DISTANCE_STEP_INCHES : -DISTANCE_STEP_INCHES));
+                boolean newDistancePress = left != right;
+                if (newDistancePress || now >= nextDistanceRepeat) {
+                    int direction = newDistancePress ? (right ? 1 : -1) : heldDistanceDirection;
+                    distance = Math.max(0, distance + direction * DISTANCE_STEP_INCHES);
+                    if (heldDistanceDirection != 0) {
+                        nextDistanceRepeat = now + (newDistancePress
+                                ? DISTANCE_REPEAT_DELAY_SECONDS : DISTANCE_REPEAT_INTERVAL_SECONDS);
+                    }
                 }
-                if (changeRamp && standardRamp > 0) {
-                    ramp = ramp == standardRamp ? standardRamp / 2 : standardRamp;
-                    shooter.setRampRate(ramp);
+                // Keep adjustments in 10 RPM steps within the existing 10% readiness limit.
+                double maxTolerance = Math.max(TOLERANCE_STEP_RPM,
+                        Math.floor(0.10 * rpm / TOLERANCE_STEP_RPM) * TOLERANCE_STEP_RPM);
+                int toleranceDirection = Boolean.compare(increaseTolerance, decreaseTolerance);
+                tolerance = Math.max(TOLERANCE_STEP_RPM,
+                        Math.min(maxTolerance, tolerance + toleranceDirection * TOLERANCE_STEP_RPM));
+                shooter.setToleranceRpm(tolerance);
+                if (changeAssist) {
+                    shooter.setRecoveryAssist(!shooter.recoveryAssistEnabled());
                 }
             }
 
             boolean powered = releasedSinceStart && hold && shooter.validRpm(rpm);
             if (powered && !previouslyPowered) {
                 finishManualShot(log, Result.RELEASED);
+                flushUnscored(log);
                 spin = new Trial(Kind.SPIN_UP, distance, rpm, ramp, now, shooter.pulses());
+                spin.captureSettings(shooter);
             } else if (!powered && previouslyPowered) {
+                burst.cancel("released LB");
                 shooter.stop();
                 stopMeasurement(log, Result.RELEASED);
             }
             previouslyPowered = powered;
+            boolean wasBurstActive = burst.active();
+            burst.check(now);
+            if (wasBurstActive && !burst.active()) {
+                stopMeasurement(log, Result.STOPPED);
+            }
+            if (triple && powered && !burst.active() && (shot == null || shot.result != null)) {
+                saveShot(log);
+                finishManualShot(log, Result.RECORDED);
+                flushUnscored(log);
+                burst.start(now);
+            }
 
             boolean wasFeeding = shooter.feeding();
-            boolean request = powered && feed && spin == null && (shot == null || shot.result != null);
+            boolean automatic = burst.canRequest(now) && shooter.canFeed();
+            boolean request = powered && (feed || automatic) && spin == null && (shot == null || shot.result != null);
+            if (burst.active() && !burst.canRequest(now)) {
+                request = false;
+            }
+            boolean manualRequest = request && !shooter.canFeed() && burst.active() && shooter.rpmReady();
+            if (manualRequest) {
+                finishManualShot(log, Result.RECORDED);
+                manualShot = new Trial(Kind.MANUAL_SHOT, distance, rpm, ramp, now, shooter.pulses());
+                prepareShot(manualShot, shooter, now);
+                manualShot.sample(shooter);
+            }
             shooter.update(now, powered ? rpm : 0, powered, request);
 
             if (spin != null) {
@@ -130,24 +193,41 @@ public final class FlywheelRpmTest extends LinearOpMode {
                 saveShot(log);
                 finishManualShot(log, Result.RECORDED);
                 shot = new Trial(Kind.SHOT, distance, rpm, ramp, now, shooter.pulses());
-                shot.readyRpm = shooter.actualRpm();
-                shot.spinUpSeconds = shooter.spinUpSeconds();
+                prepareShot(shot, shooter, now);
             }
             updateShot(shooter, log, now);
             if (shot != null && shot.outcome != null) {
                 saveShot(log);
             }
-            if (shot == null) {
+            if (shot == null && (!burst.active() || manualShot != null)) {
                 updateManualShot(shooter, log, now, distance, rpm, ramp, powered, manualMark);
             }
+            if (shooter.faulted()) {
+                burst.cancel("RPM fault");
+            }
 
-            showButtons(shooter);
-            telemetry.addData("Selected RPM / distance", "%.0f / %.1f in", rpm, distance);
-            telemetry.addData("Ramp", "%.0f RPM/s", ramp);
-            shooter.show(telemetry);
+            telemetry.addData("Tolerance", "±%.0f RPM", shooter.toleranceRpm(rpm));
+            telemetry.addData("Target RPM", "%.0f", rpm);
+            telemetry.addData("Actual RPM", "%.0f | %s", shooter.actualRpm(), shooter.rpmReady() ? "READY" : "WAIT");
+            telemetry.addData("Distance", "%.0f in", distance);
+            telemetry.addData("Test", "%s | assist %s", burst.status(), shooter.recoveryAssistEnabled() ? "ON" : "OFF");
+            if (shooter.faulted() || !shooter.validRpm(rpm)) {
+                telemetry.addData("Flywheel", shooter.status());
+            }
             showTrials(log, distance, rpm);
             telemetry.update();
             sleep(20);
+        }
+    }
+
+    private void prepareShot(Trial trial, FlywheelShooter shooter, double now) {
+        trial.readyRpm = shooter.actualRpm();
+        trial.spinUpSeconds = shooter.spinUpSeconds();
+        trial.captureSettings(shooter);
+        if (burst.active()) {
+            trial.burstId = burst.id();
+            trial.burstShot = burst.nextShot();
+            burst.accepted(now);
         }
     }
 
@@ -161,6 +241,7 @@ public final class FlywheelRpmTest extends LinearOpMode {
             manualShot = new Trial(Kind.MANUAL_SHOT, distance, rpm, ramp, now, shooter.pulses());
             manualShot.readyRpm = shooter.actualRpm();
             manualShot.spinUpSeconds = shooter.spinUpSeconds();
+            manualShot.captureSettings(shooter);
         }
         if (powered) {
             manualShot.sample(shooter);
@@ -174,17 +255,25 @@ public final class FlywheelRpmTest extends LinearOpMode {
         if (manualShot.outcome == null) {
             manualShot.outcome = mark;
         }
+        if (manualShot.burstId > 0 && ready && Double.isFinite(manualShot.recoverySeconds)) {
+            burst.recovered(now);
+            finishManualShot(log, Result.RECOVERED);
+            return;
+        }
         if (manualShot.outcome != null && (ready || !powered || shooter.faulted())) {
             boolean interrupted = !powered && Double.isFinite(manualDipSince);
             Result result = shooter.faulted() ? Result.RPM_FAULT : interrupted ? Result.RELEASED : Result.RECORDED;
+            if (manualShot.burstId > 0 && ready) {
+                burst.recovered(now);
+            }
             finishManualShot(log, result);
         }
     }
 
     private void finishManualShot(FlywheelTrialLog log, Result result) {
-        if (manualShot != null && manualShot.outcome != null) {
+        if (manualShot != null && (manualShot.outcome != null || manualShot.burstId > 0)) {
             manualShot.result = result;
-            log.record(manualShot);
+            recordOrQueue(log, manualShot);
         }
         manualShot = null;
         manualDipSince = Double.NaN;
@@ -202,6 +291,16 @@ public final class FlywheelRpmTest extends LinearOpMode {
         } else if (shooter.rpmReady()) {
             shot.recoverySeconds = now - shot.start;
             shot.result = Result.RECOVERED;
+            if (shot.burstId > 0) {
+                burst.recovered(now);
+            }
+        }
+        if (shot.result != null && shot.burstId > 0) {
+            if (shot.result != Result.RECOVERED) {
+                burst.cancel("feed interrupted");
+            }
+            saveShot(log);
+            return;
         }
         if (shot.result != null && (!shot.pulseComplete || shot.outcome != null)) {
             saveShot(log);
@@ -218,6 +317,9 @@ public final class FlywheelRpmTest extends LinearOpMode {
                 saveShot(log);
             }
         }
+        if (manualShot != null && manualShot.burstId > 0) {
+            finishManualShot(log, result);
+        }
     }
 
     private void finishSpin(FlywheelTrialLog log, Result result) {
@@ -228,35 +330,43 @@ public final class FlywheelRpmTest extends LinearOpMode {
 
     private void saveShot(FlywheelTrialLog log) {
         if (shot != null && shot.result != null) {
-            log.record(shot);
+            recordOrQueue(log, shot);
             shot = null;
         }
     }
 
-    private void showButtons(FlywheelShooter shooter) {
-        telemetry.addLine("Hold LB to spin | BACK exits");
-        telemetry.addLine("LB released | D-pad up/down RPM (hold to repeat) | left/right distance | RB ramp");
-        if (shooter.canFeed()) {
-            telemetry.addLine("A feeds once at speed");
+    private void recordOrQueue(FlywheelTrialLog log, Trial trial) {
+        if (trial.outcome == null && trial.burstId > 0) {
+            unscored.addLast(trial);
+        } else {
+            log.record(trial);
         }
-        telemetry.addLine("After a shot | X saves a hit | Y saves a miss");
+    }
+
+    private void flushUnscored(FlywheelTrialLog log) {
+        while (!unscored.isEmpty()) {
+            log.record(unscored.removeFirst());
+        }
+    }
+
+    private void showButtons() {
+        telemetry.addLine("LB spin | A shot | B triple | X hit/Y miss | BACK exit");
     }
 
     private void showTrials(FlywheelTrialLog log, double distance, double rpm) {
-        telemetry.addData("CSV", log.status());
-        if (shot != null) {
+        telemetry.addData("Log", log.status());
+        if (!unscored.isEmpty()) {
+            telemetry.addData("Score", "Shot %d | X hit / Y miss", unscored.peekFirst().burstShot);
+        }
+        else if (shot != null) {
             String outcome = shot.outcome == null ? "X hit / Y miss" : shot.outcome.name();
             telemetry.addData("Latest shot", "%s | %s", shot.result == null ? "Measuring" : shot.result, outcome);
-        } else if (manualShot != null && manualShot.outcome != null) {
-            telemetry.addData("Manual shot", "%s | measuring RPM recovery", manualShot.outcome);
+        } else if (manualShot != null && manualShot.burstId > 0) {
+            telemetry.addData("Shot", "%d/3 | feed one ball", manualShot.burstShot);
         }
         Score selected = log.score(distance, rpm);
         if (selected != null) {
             telemetry.addData("At this RPM", "%d/%d hits", selected.hits, selected.shots);
-        }
-        Score best = log.best(distance);
-        if (best != null) {
-            telemetry.addData("Best at this distance", "%.0f RPM | %d/%d hits", best.rpm, best.hits, best.shots);
         }
     }
 

@@ -11,13 +11,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
+import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+
 /** Appends one row per spin-up or shot. */
 final class FlywheelTrialLog implements AutoCloseable {
     static final String FILE_NAME = "FlywheelTuning.csv";
-    private static final String HEADER = "session,trial,epoch_ms,kind,distance_in,target_rpm,"
+    private static final String LEGACY_HEADER = "session,trial,epoch_ms,kind,distance_in,target_rpm,"
             + "ramp_rpm_per_s,result,shot_outcome,feed_pulse_completed,ready_rpm,"
             + "peak_measured_rpm,lowest_after_feed_rpm,rpm_drop,spin_up_s,recovery_s,peak_amps,min_battery_v,"
             + "flywheel_direction";
+    private static final String HEADER = LEGACY_HEADER + ",burst_id,burst_shot,recovery_assist,"
+            + "recovery_extra_rpm,recovery_boost_s,tolerance_rpm,settle_s,pid_p,pid_i,pid_d,pid_f,rpm_mean,rpm_stddev";
+    private static final int ADDED_COLUMNS = 13;
 
     enum Kind { SPIN_UP, SHOT, MANUAL_SHOT }
     enum Result { READY, RECOVERED, RECORDED, RELEASED, STOPPED, RPM_FAULT, FEED_INTERRUPTED, ERROR }
@@ -42,6 +47,17 @@ final class FlywheelTrialLog implements AutoCloseable {
         double recoverySeconds = Double.NaN;
         double peakAmps = Double.NaN;
         double minVolts = Double.NaN;
+        int burstId;
+        int burstShot;
+        boolean assist;
+        double extraRpm;
+        double assistSeconds;
+        double tolerance = Double.NaN;
+        double settle = AdvancedSettings.RPM_SETTLE_SECONDS;
+        PIDFCoefficients pidf;
+        private int samples;
+        private double meanRpm;
+        private double rpmVariation;
 
         Trial(Kind kind, double distance, double target, double ramp, double start, int startingPulseCount) {
             this.kind = kind;
@@ -52,9 +68,21 @@ final class FlywheelTrialLog implements AutoCloseable {
             this.startingPulseCount = startingPulseCount;
         }
 
+        void captureSettings(FlywheelShooter shooter) {
+            assist = shooter.recoveryAssistEnabled();
+            extraRpm = AdvancedSettings.FLYWHEEL_RECOVERY_EXTRA_RPM;
+            assistSeconds = AdvancedSettings.FLYWHEEL_RECOVERY_SECONDS;
+            tolerance = shooter.toleranceRpm(target);
+            pidf = shooter.velocityPidf();
+        }
+
         void sample(FlywheelShooter shooter) {
             double rpm = shooter.actualRpm();
             if (Double.isFinite(rpm)) {
+                samples++;
+                double change = rpm - meanRpm;
+                meanRpm += change / samples;
+                rpmVariation += change * (rpm - meanRpm);
                 peakRpm = Double.isNaN(peakRpm) ? rpm : Math.max(peakRpm, rpm);
                 if (kind != Kind.SPIN_UP) {
                     lowestRpm = Double.isNaN(lowestRpm) ? rpm : Math.min(lowestRpm, rpm);
@@ -101,25 +129,56 @@ final class FlywheelTrialLog implements AutoCloseable {
             }
             File path = new File(directory, FILE_NAME);
             boolean hasRows = path.length() > 0;
-            boolean append = false;
-            if (hasRows) {
-                try (BufferedReader existing = new BufferedReader(new FileReader(path))) {
-                    append = HEADER.equals(existing.readLine());
-                }
-            }
-            // Begin a fresh tuning log for data collected before direction was recorded.
+            boolean append = hasRows && upgradeLog(path, directory);
             writer = new BufferedWriter(new FileWriter(path, append));
             if (!append) {
                 writer.write(HEADER);
                 writer.newLine();
                 writer.flush();
-                if (hasRows) {
-                    status = FILE_NAME + " reset";
-                }
             }
         } catch (IOException | SecurityException failure) {
             logError();
         }
+    }
+
+    private static boolean upgradeLog(File path, File directory) throws IOException {
+        try (BufferedReader existing = new BufferedReader(new FileReader(path))) {
+            String header = existing.readLine();
+            if (HEADER.equals(header)) {
+                return true;
+            }
+            boolean hasDirection = LEGACY_HEADER.equals(header);
+            String olderHeader = LEGACY_HEADER.substring(0, LEGACY_HEADER.lastIndexOf(','));
+            if (!hasDirection && !olderHeader.equals(header)) {
+                throw new IOException("Unrecognized tuning CSV header");
+            }
+            File replacement = File.createTempFile("FlywheelTuning-", ".csv", directory);
+            try {
+                try (BufferedWriter updated = new BufferedWriter(new FileWriter(replacement))) {
+                    updated.write(HEADER);
+                    updated.newLine();
+                    String row;
+                    while ((row = existing.readLine()) != null) {
+                        updated.write(row);
+                        if (!hasDirection) {
+                            updated.write(",UNKNOWN");
+                        }
+                        for (int column = 0; column < ADDED_COLUMNS; column++) {
+                            updated.write(',');
+                        }
+                        updated.newLine();
+                    }
+                }
+                if (!replacement.renameTo(path)) {
+                    throw new IOException("Cannot update tuning CSV");
+                }
+            } finally {
+                if (replacement.exists()) {
+                    replacement.delete();
+                }
+            }
+        }
+        return true;
     }
 
     void record(Trial trial) {
@@ -150,7 +209,17 @@ final class FlywheelTrialLog implements AutoCloseable {
                     + "," + number(trial.peakRpm) + "," + number(trial.lowestRpm)
                     + "," + number(trial.readyRpm - trial.lowestRpm)
                     + "," + number(trial.spinUpSeconds) + "," + number(trial.recoverySeconds)
-                    + "," + number(trial.peakAmps) + "," + number(trial.minVolts) + "," + direction);
+                    + "," + number(trial.peakAmps) + "," + number(trial.minVolts) + "," + direction
+                    + "," + (trial.burstId == 0 ? "" : Integer.toString(trial.burstId))
+                    + "," + (trial.burstShot == 0 ? "" : Integer.toString(trial.burstShot))
+                    + "," + trial.assist + "," + number(trial.extraRpm) + "," + number(trial.assistSeconds)
+                    + "," + number(trial.tolerance) + "," + number(trial.settle)
+                    + "," + number(trial.pidf == null ? Double.NaN : trial.pidf.p)
+                    + "," + number(trial.pidf == null ? Double.NaN : trial.pidf.i)
+                    + "," + number(trial.pidf == null ? Double.NaN : trial.pidf.d)
+                    + "," + number(trial.pidf == null ? Double.NaN : trial.pidf.f)
+                    + "," + number(trial.samples == 0 ? Double.NaN : trial.meanRpm)
+                    + "," + number(trial.samples == 0 ? Double.NaN : Math.sqrt(trial.rpmVariation / trial.samples)));
             writer.newLine();
             writer.flush();
             saved++;

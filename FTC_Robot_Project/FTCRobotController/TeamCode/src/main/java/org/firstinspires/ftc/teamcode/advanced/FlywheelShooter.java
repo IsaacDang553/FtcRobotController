@@ -4,6 +4,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DistanceSensor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
@@ -24,8 +25,10 @@ final class FlywheelShooter {
     private final DistanceSensor stagedBall;
     private final double ticksPerRev = AdvancedSettings.WHEEL_TICKS_PER_REV;
     private final double maxRpm = AdvancedSettings.MAX_WHEEL_RPM;
-    private final double rpmTolerance = AdvancedSettings.RPM_TOLERANCE;
+    private double rpmTolerance = AdvancedSettings.RPM_TOLERANCE;
     private final double settleSeconds = AdvancedSettings.RPM_SETTLE_SECONDS;
+    private final double recoveryExtraRpm = AdvancedSettings.FLYWHEEL_RECOVERY_EXTRA_RPM;
+    private final double recoverySeconds = AdvancedSettings.FLYWHEEL_RECOVERY_SECONDS;
     private final double currentLimit = AdvancedSettings.FLYWHEEL_CURRENT_LIMIT_AMPS;
     private final double currentLimitSeconds = AdvancedSettings.FLYWHEEL_CURRENT_LIMIT_SECONDS;
     private final double rest = AdvancedSettings.FEEDER_REST_POSITION;
@@ -44,6 +47,11 @@ final class FlywheelShooter {
     private double target;
     private double commandRpm;
     private double actual;
+    private double motorCommandRpm;
+    private PIDFCoefficients velocityPidf;
+    private boolean recoveryAssist = AdvancedSettings.FLYWHEEL_RECOVERY_ASSIST;
+    private boolean recoveryArmed;
+    private double recoveryUntil = Double.NaN;
     private double overspeedMargin = Double.POSITIVE_INFINITY;
     private double coastingSince = Double.NaN;
     private double rampRate = AdvancedSettings.FLYWHEEL_RAMP_RPM_PER_SECOND;
@@ -110,6 +118,12 @@ final class FlywheelShooter {
                 wheel.setDirection(AdvancedSettings.FLYWHEEL_DIRECTION);
                 wheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
                 wheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+                if (AdvancedSettings.USE_CUSTOM_FLYWHEEL_PIDF) {
+                    wheel.setVelocityPIDFCoefficients(AdvancedSettings.FLYWHEEL_PID_P,
+                            AdvancedSettings.FLYWHEEL_PID_I, AdvancedSettings.FLYWHEEL_PID_D,
+                            AdvancedSettings.FLYWHEEL_PID_F);
+                }
+                shooter.velocityPidf = wheel.getPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER);
             }
             if (feeder != null) {
                 feeder.setPosition(shooter.rest);
@@ -174,6 +188,8 @@ final class FlywheelShooter {
             target = rpm;
             spinStart = now;
             lastInBand = inBandSince = firstSpinUp = Double.NaN;
+            recoveryUntil = Double.NaN;
+            recoveryArmed = false;
             atSpeed = false;
         }
 
@@ -183,8 +199,10 @@ final class FlywheelShooter {
         if (coasting) {
             if (!wasCoasting) {
                 wheel.setVelocity(0);
-                commandRpm = 0;
+                commandRpm = motorCommandRpm = 0;
                 highCurrentSince = Double.NaN;
+                recoveryUntil = Double.NaN;
+                recoveryArmed = false;
                 coastingSince = now;
             } else if (now - coastingSince > SPIN_UP_TIMEOUT) {
                 fail("Flywheel speed did not fall after cutting drive");
@@ -200,9 +218,21 @@ final class FlywheelShooter {
             double step = rampRate * dt;
             double nextCommand = rampRate == 0 || Math.abs(error) <= step
                     ? target : rampFrom + Math.copySign(step, error);
-            if (nextCommand != commandRpm) {
-                commandRpm = nextCommand;
-                wheel.setVelocity(commandRpm * ticksPerRev / 60);
+            commandRpm = nextCommand;
+            if (recoveryAssist && recoveryArmed && commandRpm == target && actual < target - readyBandRpm()) {
+                recoveryUntil = now + recoverySeconds;
+                recoveryArmed = false;
+            }
+            if (now >= recoveryUntil || actual >= target - readyBandRpm()) {
+                recoveryUntil = Double.NaN;
+            }
+            double driveRpm = commandRpm;
+            if (Double.isFinite(recoveryUntil)) {
+                driveRpm = Math.min(maxRpm, target + Math.min(recoveryExtraRpm, target * 0.10));
+            }
+            if (driveRpm != motorCommandRpm) {
+                motorCommandRpm = driveRpm;
+                wheel.setVelocity(driveRpm * ticksPerRev / 60);
             }
         }
         if (newElectricalSample && currentLimit > 0 && commandRpm > 0 && currentLimitExceeded(now)) {
@@ -210,16 +240,16 @@ final class FlywheelShooter {
         }
 
         boolean rampComplete = commandRpm == target;
-        double band = Math.min(overspeedMargin, Math.min(rpmTolerance, 0.10 * target));
-        boolean inBand = rampComplete && Math.abs(actual - target) <= band;
+        boolean inBand = rampComplete && Double.isNaN(recoveryUntil) && Math.abs(actual - target) <= readyBandRpm();
         if (rampComplete && (inBand || Double.isNaN(lastInBand))) {
             lastInBand = now;
         }
-        if (inBand && feed == Feed.IDLE) {
+        if (inBand && feed != Feed.PUSHING) {
             if (Double.isNaN(inBandSince)) {
                 inBandSince = now;
             }
             atSpeed = now - inBandSince >= settleSeconds;
+            recoveryArmed |= atSpeed;
             if (atSpeed && Double.isNaN(firstSpinUp)) {
                 firstSpinUp = now - spinStart;
             }
@@ -232,7 +262,7 @@ final class FlywheelShooter {
             return;
         }
         status = coasting ? "Coasting after overspeed"
-                : atSpeed ? "READY RPM" : rampComplete ? "Spin-up / recovery" : "Ramping";
+                : rpmReady() ? "READY RPM" : "Spin-up / recovery";
 
         if (feed == Feed.PUSHING && (!feedAllowed || now >= deadline)) {
             boolean delivered = feedAllowed && now >= deadline;
@@ -318,7 +348,9 @@ final class FlywheelShooter {
         try {
             retract();
         } finally {
-            target = commandRpm = 0;
+            target = commandRpm = motorCommandRpm = 0;
+            recoveryUntil = Double.NaN;
+            recoveryArmed = false;
             coastingSince = lastInBand = inBandSince = highCurrentSince = Double.NaN;
             atSpeed = false;
             if (wheel != null) {
@@ -362,8 +394,45 @@ final class FlywheelShooter {
         return true;
     }
 
+    void setRecoveryAssist(boolean enabled) {
+        recoveryAssist = enabled;
+        if (!enabled) {
+            recoveryUntil = Double.NaN;
+        }
+    }
+
+    boolean recoveryAssistEnabled() {
+        return recoveryAssist;
+    }
+
+    PIDFCoefficients velocityPidf() {
+        return velocityPidf;
+    }
+
+    void setToleranceRpm(double tolerance) {
+        if (!Double.isFinite(tolerance) || tolerance <= 0) {
+            throw new IllegalArgumentException("Flywheel tolerance must be finite and positive");
+        }
+        if (tolerance == rpmTolerance) {
+            return;
+        }
+        rpmTolerance = tolerance;
+        inBandSince = Double.NaN;
+        atSpeed = false;
+        recoveryArmed = false;
+        recoveryUntil = Double.NaN;
+    }
+
+    double toleranceRpm(double rpm) {
+        return Math.min(overspeedMargin, Math.min(rpmTolerance, 0.10 * rpm));
+    }
+
     boolean rpmReady() {
         return target > 0 && atSpeed && !fault && feed == Feed.IDLE;
+    }
+
+    private double readyBandRpm() {
+        return toleranceRpm(target);
     }
 
     double actualRpm() {
@@ -394,8 +463,22 @@ final class FlywheelShooter {
         return fault;
     }
 
+    String status() {
+        return status;
+    }
+
     int pulses() {
         return pulses;
+    }
+
+    void showShotTelemetry(Telemetry telemetry) {
+        if (target > 0) {
+            telemetry.addData("Tolerance", "±%.1f RPM", readyBandRpm());
+            telemetry.addData("Target RPM", "%.0f", target);
+            telemetry.addData("Actual RPM", "%.0f | %s", actual, rpmReady() ? "READY" : "WAIT");
+        } else {
+            telemetry.addData("Flywheel", fault || wheel == null ? status : "OFF");
+        }
     }
 
     void show(Telemetry telemetry) {
@@ -403,9 +486,6 @@ final class FlywheelShooter {
         telemetry.addData("Target / actual RPM", "%.0f / %.0f", target, actual);
         if (target > 0 && Double.isFinite(overspeedMargin)) {
             telemetry.addData("Overspeed cutoff RPM", "%.0f", target + overspeedMargin);
-        }
-        if (target > 0 && Double.isNaN(coastingSince) && commandRpm != target) {
-            telemetry.addData("Ramped command RPM", "%.0f", commandRpm);
         }
         if (!Double.isNaN(firstSpinUp)) {
             telemetry.addData("Time to speed", "%.2f s", firstSpinUp);
@@ -424,9 +504,22 @@ final class FlywheelShooter {
                 && AdvancedSettings.FLYWHEEL_RAMP_RPM_PER_SECOND >= 0
                 && Double.isFinite(AdvancedSettings.FLYWHEEL_CURRENT_LIMIT_AMPS)
                 && AdvancedSettings.FLYWHEEL_CURRENT_LIMIT_AMPS >= 0
+                && Double.isFinite(AdvancedSettings.FLYWHEEL_RECOVERY_EXTRA_RPM)
+                && AdvancedSettings.FLYWHEEL_RECOVERY_EXTRA_RPM >= 0
+                && Double.isFinite(AdvancedSettings.FLYWHEEL_RECOVERY_SECONDS)
+                && AdvancedSettings.FLYWHEEL_RECOVERY_SECONDS > 0
+                && AdvancedSettings.FLYWHEEL_RECOVERY_SECONDS <= 0.5
+                && (!AdvancedSettings.USE_CUSTOM_FLYWHEEL_PIDF || validVelocityPidf())
                 && (AdvancedSettings.FLYWHEEL_CURRENT_LIMIT_AMPS == 0
                 || Double.isFinite(AdvancedSettings.FLYWHEEL_CURRENT_LIMIT_SECONDS)
                 && AdvancedSettings.FLYWHEEL_CURRENT_LIMIT_SECONDS > 0);
+    }
+
+    private static boolean validVelocityPidf() {
+        return Double.isFinite(AdvancedSettings.FLYWHEEL_PID_P) && AdvancedSettings.FLYWHEEL_PID_P >= 0
+                && Double.isFinite(AdvancedSettings.FLYWHEEL_PID_I) && AdvancedSettings.FLYWHEEL_PID_I >= 0
+                && Double.isFinite(AdvancedSettings.FLYWHEEL_PID_D) && AdvancedSettings.FLYWHEEL_PID_D >= 0
+                && Double.isFinite(AdvancedSettings.FLYWHEEL_PID_F) && AdvancedSettings.FLYWHEEL_PID_F > 0;
     }
 
     private static boolean validFeederConfig() {
