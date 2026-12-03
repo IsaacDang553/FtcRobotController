@@ -25,7 +25,7 @@ final class FlywheelShooter {
     private final DistanceSensor stagedBall;
     private final double ticksPerRev = AdvancedSettings.WHEEL_TICKS_PER_REV;
     private final double maxRpm = AdvancedSettings.MAX_WHEEL_RPM;
-    private double rpmTolerance = AdvancedSettings.RPM_TOLERANCE;
+    private final double rpmTolerance = AdvancedSettings.RPM_TOLERANCE;
     private final double settleSeconds = AdvancedSettings.RPM_SETTLE_SECONDS;
     private final double recoveryExtraRpm = AdvancedSettings.FLYWHEEL_RECOVERY_EXTRA_RPM;
     private final double recoverySeconds = AdvancedSettings.FLYWHEEL_RECOVERY_SECONDS;
@@ -407,20 +407,6 @@ final class FlywheelShooter {
 
     PIDFCoefficients velocityPidf() {
         return velocityPidf;
-    }
-
-    void setToleranceRpm(double tolerance) {
-        if (!Double.isFinite(tolerance) || tolerance <= 0) {
-            throw new IllegalArgumentException("Flywheel tolerance must be finite and positive");
-        }
-        if (tolerance == rpmTolerance) {
-            return;
-        }
-        rpmTolerance = tolerance;
-        inBandSince = Double.NaN;
-        atSpeed = false;
-        recoveryArmed = false;
-        recoveryUntil = Double.NaN;
     }
 
     double toleranceRpm(double rpm) {
