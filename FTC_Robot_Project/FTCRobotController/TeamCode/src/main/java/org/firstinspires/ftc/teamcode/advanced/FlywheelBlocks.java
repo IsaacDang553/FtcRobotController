@@ -96,6 +96,23 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
         return session != null && session.requestFeed();
     }
 
+    public static void feedTransfer(String name, double power, double runMs, double timeoutMs) {
+        ServoBlocks.legacyFeed(name, power, runMs, timeoutMs);
+    }
+    public static void stopTransfer() { ServoBlocks.legacyStop(); }
+    public static boolean transferOk() { return ServoBlocks.legacyOk(); }
+    public static String transferStatus() { return ServoBlocks.legacyStatus(); }
+
+    static RpmGuard.Sample rpmSample(LinearOpMode expectedOwner) {
+        Session s = ACTIVE.get();
+        return s != null && s.owner == expectedOwner && !s.closed
+                ? s.sample() : RpmGuard.Sample.unavailable(seconds());
+    }
+    static boolean legacyServoReserved(LinearOpMode expectedOwner, Object controller, int port) {
+        Session s = ACTIVE.get();
+        return s != null && s.owner == expectedOwner && !s.closed && s.ownsFeeder(controller, port);
+    }
+
     private static synchronized Session getSession(boolean create, boolean withFeeder) {
         LinearOpMode owner = linearOpMode;
         if (owner == null || !owner.opModeIsActive()) {
@@ -144,16 +161,26 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
             return thread;
         });
         private double requestedRpm;
+        private double displayedRpm;
         volatile boolean closed;
 
         Session(LinearOpMode owner, boolean withFeeder) {
             this.owner = owner;
             shooter = FlywheelShooter.open(owner.hardwareMap, withFeeder);
+            // Let the Hub's velocity loop reach and hold the selected RPM directly. Cutting its
+            // target to zero on each overspeed creates coast/restart cycles around a tight band.
+            shooter.setRampRate(0);
+            shooter.setOverspeedCoasting(false);
+            // Disable shot-recovery kicks; the measured offset trim below learns only gradual
+            // bias after the speed trend settles. The logical shot target stays fixed.
+            shooter.setRecoveryAssist(false);
+            // Correct persistent measured offset without changing the requested shot RPM or its READY band.
+            shooter.setVelocityTrimEnabled(AdvancedSettings.BLOCKS_FLYWHEEL_AUTO_TRIM);
         }
 
         synchronized void startMonitor() {
             if (!closed) {
-                // The Hub regulates speed. This timer services ramps, readiness and faults between Blocks calls.
+                // The Hub regulates speed continuously; this timer checks readiness and faults.
                 monitor.scheduleWithFixedDelay(this::poll, 0, 25, TimeUnit.MILLISECONDS);
             }
         }
@@ -176,22 +203,32 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
         }
 
         private void applyRpm(double rpm, double extraRpm) {
-            boolean marginChanged = shooter.setOverspeedMargin(extraRpm);
-            if (rpm != requestedRpm || marginChanged) {
+            if (shooter.validRpm(rpm)) {
+                displayedRpm = rpm;
+            }
+            // The explicit Blocks value is the selected tolerance, rather than a second
+            // ceiling underneath the default 30 RPM. Keep the shared low-speed guard.
+            boolean toleranceChanged = shooter.setToleranceRpm(Double.isFinite(extraRpm)
+                    ? extraRpm : AdvancedSettings.RPM_TOLERANCE);
+            boolean marginChanged = shooter.setOverspeedMargin(Double.POSITIVE_INFINITY);
+            if (rpm != requestedRpm || toleranceChanged || marginChanged) {
                 requestedRpm = rpm;
                 shooter.update(seconds(), requestedRpm, true, false);
             }
         }
 
         synchronized boolean ready() {
+            // Recheck before returning a shot cue, even between monitor callbacks.
+            poll();
             return usable() && shooter.rpmReady();
         }
 
         synchronized boolean addShotTelemetry() {
+            poll();
             if (!usable()) {
                 return false;
             }
-            shooter.showShotTelemetry(owner.telemetry);
+            shooter.showShotTelemetry(owner.telemetry, displayedRpm);
             return true;
         }
 
@@ -207,6 +244,16 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
             return shooter.feeding();
         }
 
+        synchronized RpmGuard.Sample sample() {
+            poll();
+            boolean held = usable() && shooter.validRpm(requestedRpm) && !shooter.faulted();
+            String reason = shooter.faulted() ? shooter.status()
+                    : held ? "Waiting for steady RPM" : "Start a valid RPM hold first";
+            return new RpmGuard.Sample(this, shooter.sampleTime(), requestedRpm, shooter.actualRpm(),
+                    shooter.toleranceRpm(requestedRpm), shooter.settleSeconds(), held, shooter.rpmReady(), reason);
+        }
+        synchronized boolean ownsFeeder(Object controller, int port) { return shooter.ownsFeeder(controller, port); }
+
         private boolean usable() {
             return !closed && owner.isStarted() && !owner.isStopRequested();
         }
@@ -216,13 +263,13 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
                 close();
                 return;
             }
-            if (requestedRpm != 0 && !shooter.faulted()) {
-                try {
-                    shooter.update(seconds(), requestedRpm, true, false);
-                } catch (RuntimeException failure) {
-                    RobotLog.ee(LOG_TAG, failure, "Flywheel update failed");
-                    close();
-                }
+            // Keep sampling after OFF or a fault so actual RPM follows spin-down.
+            // update() leaves a fault latched until an explicit zero target clears it.
+            try {
+                shooter.update(seconds(), requestedRpm, true, false);
+            } catch (RuntimeException failure) {
+                RobotLog.ee(LOG_TAG, failure, "Flywheel update failed");
+                close();
             }
         }
 

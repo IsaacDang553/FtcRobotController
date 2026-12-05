@@ -25,7 +25,7 @@ final class FlywheelShooter {
     private final DistanceSensor stagedBall;
     private final double ticksPerRev = AdvancedSettings.WHEEL_TICKS_PER_REV;
     private final double maxRpm = AdvancedSettings.MAX_WHEEL_RPM;
-    private final double rpmTolerance = AdvancedSettings.RPM_TOLERANCE;
+    private double rpmTolerance = AdvancedSettings.RPM_TOLERANCE;
     private final double settleSeconds = AdvancedSettings.RPM_SETTLE_SECONDS;
     private final double recoveryExtraRpm = AdvancedSettings.FLYWHEEL_RECOVERY_EXTRA_RPM;
     private final double recoverySeconds = AdvancedSettings.FLYWHEEL_RECOVERY_SECONDS;
@@ -49,10 +49,13 @@ final class FlywheelShooter {
     private double actual;
     private double motorCommandRpm;
     private PIDFCoefficients velocityPidf;
+    private final FlywheelVelocityTrim velocityTrim = new FlywheelVelocityTrim();
+    private boolean velocityTrimEnabled;
     private boolean recoveryAssist = AdvancedSettings.FLYWHEEL_RECOVERY_ASSIST;
     private boolean recoveryArmed;
     private double recoveryUntil = Double.NaN;
     private double overspeedMargin = Double.POSITIVE_INFINITY;
+    private boolean overspeedCoasting = true;
     private double coastingSince = Double.NaN;
     private double rampRate = AdvancedSettings.FLYWHEEL_RAMP_RPM_PER_SECOND;
     private double spinStart;
@@ -69,6 +72,9 @@ final class FlywheelShooter {
     private int pulses;
     private String status;
     private String lastRequest = "";
+    private Telemetry shotTelemetry;
+    private final Telemetry.Item[] shotRows = new Telemetry.Item[4];
+    private int shotRowCount;
 
     static FlywheelShooter open(HardwareMap map, boolean withFeeder) {
         String wheelName = AdvancedSettings.FLYWHEEL_MOTOR.trim();
@@ -185,6 +191,7 @@ final class FlywheelShooter {
         }
         if (target != rpm) {
             retract();
+            velocityTrim.reset();
             target = rpm;
             spinStart = now;
             lastInBand = inBandSince = firstSpinUp = Double.NaN;
@@ -194,8 +201,10 @@ final class FlywheelShooter {
         }
 
         boolean wasCoasting = !Double.isNaN(coastingSince);
-        // Resume within half the margin so encoder noise near the cutoff cannot chatter the motor.
-        boolean coasting = actual - target > overspeedMargin * (wasCoasting ? 0.5 : 1);
+        // Legacy coasting is optional. In continuous mode the Hub keeps the same velocity target
+        // and reduces its own output on overspeed; the margin only constrains the READY band.
+        boolean coasting = overspeedCoasting
+                && actual - target > overspeedMargin * (wasCoasting ? 0.5 : 1);
         if (coasting) {
             if (!wasCoasting) {
                 wheel.setVelocity(0);
@@ -229,6 +238,11 @@ final class FlywheelShooter {
             double driveRpm = commandRpm;
             if (Double.isFinite(recoveryUntil)) {
                 driveRpm = Math.min(maxRpm, target + Math.min(recoveryExtraRpm, target * 0.10));
+            }
+            if (velocityTrimEnabled && !overspeedCoasting && !recoveryAssist && commandRpm == target) {
+                driveRpm = velocityTrim.update(now, target, actual, maxRpm, toleranceRpm(target));
+            } else {
+                velocityTrim.reset();
             }
             if (driveRpm != motorCommandRpm) {
                 motorCommandRpm = driveRpm;
@@ -349,6 +363,7 @@ final class FlywheelShooter {
             retract();
         } finally {
             target = commandRpm = motorCommandRpm = 0;
+            velocityTrim.reset();
             recoveryUntil = Double.NaN;
             recoveryArmed = false;
             coastingSince = lastInBand = inBandSince = highCurrentSince = Double.NaN;
@@ -394,12 +409,31 @@ final class FlywheelShooter {
         return true;
     }
 
+    void setOverspeedCoasting(boolean enabled) {
+        if (overspeedCoasting != enabled) {
+            overspeedCoasting = enabled;
+            inBandSince = Double.NaN;
+            atSpeed = false;
+        }
+    }
+
     void setRecoveryAssist(boolean enabled) {
         recoveryAssist = enabled;
         if (!enabled) {
             recoveryUntil = Double.NaN;
         }
     }
+
+    void setVelocityTrimEnabled(boolean enabled) {
+        if (velocityTrimEnabled != enabled) {
+            velocityTrimEnabled = enabled;
+            velocityTrim.reset();
+            inBandSince = Double.NaN;
+            atSpeed = false;
+        }
+    }
+
+    double velocityCorrectionRpm() { return velocityTrim.offsetRpm(); }
 
     boolean recoveryAssistEnabled() {
         return recoveryAssist;
@@ -409,12 +443,38 @@ final class FlywheelShooter {
         return velocityPidf;
     }
 
+    boolean setToleranceRpm(double tolerance) {
+        if (!Double.isFinite(tolerance) || tolerance <= 0) {
+            throw new IllegalArgumentException("Flywheel tolerance must be finite and positive");
+        }
+        if (tolerance == rpmTolerance) {
+            return false;
+        }
+        rpmTolerance = tolerance;
+        inBandSince = Double.NaN;
+        atSpeed = false;
+        recoveryArmed = false;
+        recoveryUntil = Double.NaN;
+        return true;
+    }
+
     double toleranceRpm(double rpm) {
         return Math.min(overspeedMargin, Math.min(rpmTolerance, 0.10 * rpm));
     }
 
     boolean rpmReady() {
         return target > 0 && atSpeed && !fault && feed == Feed.IDLE;
+    }
+
+    void resetReadiness() {
+        inBandSince = Double.NaN;
+        atSpeed = false;
+    }
+
+    double sampleTime() { return lastUpdate; }
+    double settleSeconds() { return settleSeconds; }
+    boolean ownsFeeder(Object controller, int port) {
+        return feeder != null && feeder.getController() == controller && feeder.getPortNumber() == port;
     }
 
     private double readyBandRpm() {
@@ -458,19 +518,42 @@ final class FlywheelShooter {
     }
 
     void showShotTelemetry(Telemetry telemetry) {
-        if (target > 0) {
-            telemetry.addData("Tolerance", "±%.1f RPM", readyBandRpm());
-            telemetry.addData("Target RPM", "%.0f", target);
-            telemetry.addData("Actual RPM", "%.0f | %s", actual, rpmReady() ? "READY" : "WAIT");
-        } else {
-            telemetry.addData("Flywheel", fault || wheel == null ? status : "OFF");
+        showShotTelemetry(telemetry, target);
+    }
+
+    void showShotTelemetry(Telemetry telemetry, double selectedRpm) {
+        // Replace only our own rows. This also works when a Blocks program disables
+        // auto-clear to keep results visible; older RPM/tolerance rows must not accumulate.
+        for (int i = 0; i < shotRowCount; i++) {
+            if (shotRows[i] != null) {
+                shotTelemetry.removeItem(shotRows[i]);
+                shotRows[i] = null;
+            }
         }
+        shotTelemetry = telemetry;
+        shotRowCount = 0;
+        double displayedTarget = target > 0 ? target : validRpm(selectedRpm) ? selectedRpm : 0;
+        if (displayedTarget > 0) {
+            shotRow("Tolerance", "±%.1f RPM", toleranceRpm(displayedTarget));
+            shotRow("Target RPM", "%.0f%s", displayedTarget, target > 0 ? "" : " | OFF");
+            shotRow("Actual RPM", "%.0f | %s", actual,
+                    target == 0 ? "OFF" : rpmReady() ? "READY" : "WAIT");
+            if (fault || wheel == null) {
+                shotRow("Flywheel", "%s", status);
+            }
+        } else {
+            shotRow("Flywheel", "%s", fault || wheel == null ? status : "OFF");
+        }
+    }
+
+    private void shotRow(String caption, String format, Object... values) {
+        shotRows[shotRowCount++] = shotTelemetry.addData(caption, format, values);
     }
 
     void show(Telemetry telemetry) {
         telemetry.addData("Flywheel", status);
         telemetry.addData("Target / actual RPM", "%.0f / %.0f", target, actual);
-        if (target > 0 && Double.isFinite(overspeedMargin)) {
+        if (target > 0 && overspeedCoasting && Double.isFinite(overspeedMargin)) {
             telemetry.addData("Overspeed cutoff RPM", "%.0f", target + overspeedMargin);
         }
         if (!Double.isNaN(firstSpinUp)) {

@@ -93,6 +93,8 @@ public final class OdometryBlocks extends BlocksOpModeCompanion {
         if (active == null || !active.opModeIsActive()) {
             return fail("Call the odometry block after START in a Blocks OpMode.");
         }
+        // A background ball-agitation command must release these same four drive motors.
+        Shake.stop();
         if (noMotion) {
             return true;
         }

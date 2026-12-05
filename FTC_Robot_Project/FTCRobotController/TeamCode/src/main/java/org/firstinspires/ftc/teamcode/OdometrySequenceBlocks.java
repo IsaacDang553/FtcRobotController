@@ -72,6 +72,7 @@ public final class OdometrySequenceBlocks extends BlocksOpModeCompanion {
         if (active == null || !active.opModeIsActive()) {
             return false;
         }
+        Shake.stop();
         try {
             return OdometrySequence.parse(steps).run(active, radiusInches);
         } catch (IllegalArgumentException | IllegalStateException failure) {

@@ -46,6 +46,7 @@ public final class AdvancedSettings {
     public static double FAR_SHOT_RPM = 600.0;
     public static double RPM_TOLERANCE = 30.0;
     public static double RPM_SETTLE_SECONDS = 0.22;
+    public static boolean BLOCKS_FLYWHEEL_AUTO_TRIM = true;
     public static double FLYWHEEL_RAMP_RPM_PER_SECOND = 1000.0; // 0 applies the setpoint immediately
     public static double FLYWHEEL_CURRENT_LIMIT_AMPS = 0.0; // 0 enables telemetry alone
     public static double FLYWHEEL_CURRENT_LIMIT_SECONDS = 0.35;

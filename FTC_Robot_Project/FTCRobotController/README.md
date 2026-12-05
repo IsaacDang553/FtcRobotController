@@ -1,5 +1,22 @@
 # FTC TeamCode replacement
 
+## Latest release: live RPM settings and continuous Blocks hold
+
+This complete TeamCode module includes the RPM stability fix, live shooter telemetry, distance/tolerance tester controls, and the current Hive aim/automatic RPM code.
+
+- Both RPM Blocks and **Advanced - Flywheel RPM Test** display the effective tolerance, selected/active target, and actual encoder RPM from the same controller values used by READY.
+- A changed tolerance immediately resets the settle check. Repeated identical inputs do not restart it.
+- When the flywheel is off, the last selected target stays visible with **OFF**. The actual RPM keeps updating during spin-down. A fault remains visible and cannot restart the wheel without an explicit stop/reset.
+- Shooter telemetry replaces its previous rows, including with telemetry auto-clear disabled. Other driver telemetry is preserved.
+- The Java tester still shows distance, test/assist state and trial results. Its stick clicks adjust tolerance by 10 RPM and its D-pad distance adjustments move by 1 inch, with hold-to-repeat.
+- Blocks holds one fixed native velocity target, skips the software ramp and avoids overspeed coast/restart cycles. Existing Java test recovery-assist controls remain available for comparative trials.
+
+The block names and parameters are compatible with existing projects. `Allowed Extra RPM` now selects the readiness tolerance; it does not impose a mechanical maximum RPM. `showRpm()` refreshes the encoder before displaying, and `flywheelReady()` checks a fresh sample.
+
+If you have changed your robot-specific settings locally, carry those measured values into the corresponding settings files before deployment. In particular, preserve drivetrain calibration, camera mount/lens settings and launcher geometry. The included settings are the last values available in this project.
+
+Software validation: all 70 production Java files compiled. Live telemetry checks, real FTC SDK telemetry retention/clear behavior, Blocks stability, gamepad adjustment/triple-shot workflows, logging, Blocks discovery, fault/stop behavior, and the 262 adaptive Hive assertions passed. Physical hold accuracy still needs testing on the robot.
+
 Copy the `TeamCode` folder in this ZIP into the root of your Android Studio FTC project so it merges into your current `TeamCode`. This archive includes the complete TeamCode module and the advanced OpModes. Build and install the Robot Controller app on the Control Hub. This package uses the current project's FTC SDK 12 and Road Runner 1.0.1 dependencies and its calibrated `MecanumDrive` and `TwoPodLocalizer`.
 
 ## Driver Station programs
@@ -8,6 +25,7 @@ Copy the `TeamCode` folder in this ZIP into the root of your Android Studio FTC 
 |---|---|
 | **Advanced - Route Auto** | During INIT, D-pad left selects straight 24 inches, up and down select mirrored 36-inch S-curves, and right selects score and park. START runs the selected route once. Gamepad 1 BACK cancels. |
 | **Advanced - Aim and Drive** | Gamepad 1 left stick drives, right stick turns, LB holds AprilTag aim, and RB slows the drive. Press X at rest to save the current pose. Press Y at rest to drive back to it. Either stick or LB cancels the return. Gamepad 2 RB toggles the flywheel RPM hold. |
+| **Hive - Aim and Shoot** | Current camera-based aim and automatic RPM model. See `README_Hive_Aim.md` for mount measurements, the known-shot anchor and controls. |
 | **Advanced - Flywheel RPM Test** | Hold gamepad 1 LB to spin. A requests one shot and B starts a three-shot test. Release LB to adjust RPM, shot distance, or recovery assist. X/Y records hits and misses. |
 | **Robot - Launcher Motor Test** | On gamepad 1, D-pad left/right selects `launch1`/`launch2`. Hold LB for a short motor pulse. Both encoder deltas appear under Last pulse. |
 
@@ -37,7 +55,8 @@ Open **Advanced - Flywheel RPM Test**. The starting target is 2,250 RPM. Enter t
 |---|---|
 | Hold LB | Spin at the selected target. Release to stop the wheel and cancel the remaining shots. |
 | D-pad up/down with LB released | Adjust by 25 RPM per step. Hold to repeat. |
-| D-pad left/right with LB released | Adjust the entered shot distance in 6-inch steps. |
+| D-pad left/right with LB released | Adjust shot distance by 1 inch per tap; hold to repeat. |
+| Left/right stick clicks with LB released | Decrease/increase RPM tolerance by 10 RPM per click. |
 | RB with LB released | Toggle recovery assist for the next test. |
 | A while ready | Request one configured pusher cycle. In a manual three-shot test, press A before feeding each ball. |
 | B while holding LB | Start a three-shot test. |
@@ -66,7 +85,7 @@ Build and install this TeamCode in Android Studio, then reopen the FTC Blocks ed
 
 | Block | Behavior |
 |---|---|
-| `holdFlywheelRpm(rpm, extraRpm)` | Run the flywheel alone. The target stays active between blocks and the motor coasts when the measured RPM exceeds the target by more than the allowed extra RPM. Use 0 as the target to stop. |
+| `holdFlywheelRpm(rpm, extraRpm)` | Hold the flywheel RPM continuously. The second input selects the READY tolerance, also limited to 10% of target at low RPM. Use target 0 to stop. |
 | `setFlywheelRpm(rpm)` | Call after START to hold a target while later blocks run. Use 0 to stop. |
 | `updateFlywheelToggle(rpm, togglePressed, stopPressed)` | Put this in a TeleOp loop and connect gamepad buttons, such as RB to toggle and B to stop. |
 | `flywheelReady()` | Returns true after the measured speed settles. |
@@ -74,7 +93,9 @@ Build and install this TeamCode in Android Studio, then reopen the FTC Blocks ed
 | `waitForFlywheel(seconds)` | Waits for readiness and returns false if the wheel must stop on timeout. |
 | `tryFeedOneBall()` | Requests one feeder cycle and reports acceptance. Use a single call per shot when the feeder is configured. |
 
-For a flywheel-only Blocks program, call `holdFlywheelRpm(500, 30)` after START and use your own feeder controls. The Hub holds the 500 RPM target as game pieces pass through. If the measured speed exceeds 530 RPM, motor drive pauses until speed falls to 515 RPM or lower, then velocity control resumes. The cutoff reacts to encoder readings, so the highest speed depends on the measured response of the wheel. Use `flywheelReady()` to check whether it has settled again. End the hold with `holdFlywheelRpm(0, 30)` or stop the OpMode.
+For a flywheel-only Blocks program, call `holdFlywheelRpm(2250, 30)` after START and use your own feeder controls. The Hub continuously regulates 2,250 RPM as game pieces pass through. READY requires measured speed within ±30 RPM for 0.22 seconds. Normal overshoot does not cut the target to zero or add a higher recovery target. The selected velocity is applied immediately; physical spin-up still takes time. Use `flywheelReady()` to check the current measured shot cue. End the hold with target 0 or stop the OpMode.
+
+The tolerance input is now used directly instead of being capped at the 30 RPM default. For example, `holdFlywheelRpm(2250, 50)` uses and displays ±50 RPM. The 10% low-speed guard remains: at 100 target RPM, an input of 50 produces an effective ±10 RPM readiness band. The one-input and toggle RPM blocks use `AdvancedSettings.RPM_TOLERANCE` when called. Use only one speed-setting method with one target/tolerance combination in a particular control loop.
 
 For a live RPM cue, place `showRpm()` near the end of your active loop. The **Actual RPM** row shows **READY** once the speed settles and **WAIT** during spin-up, overspeed, or recovery. At 500 target RPM and 30 extra RPM, the tolerance is ±30 RPM with the default 0.22-second settling time.
 

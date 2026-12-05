@@ -23,6 +23,10 @@ repositories {
 android {
     namespace = 'org.firstinspires.ftc.teamcode'
 
+    // Compile against API 34 to match the resolved AndroidX dependencies.
+    // Keep minSdk/targetSdk in the shared FTC script.
+    compileSdkVersion 34
+
     packagingOptions {
         jniLibs.useLegacyPackaging true
     }

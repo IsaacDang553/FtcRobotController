@@ -18,7 +18,7 @@ public final class RPM {
     }
 
     @ExportToBlocks(
-            tooltip = "Hold the launcher RPM. Pause drive if measured speed exceeds the allowed extra RPM.",
+            tooltip = "Continuously regulate launcher RPM. Allowed Extra RPM selects the READY tolerance, limited to 10% at low RPM; it is not a hard speed cap.",
             comment = "Call after wait for start. The target stays active as other blocks run. Target RPM 0 stops.",
             parameterLabels = {"Target RPM", "Allowed Extra RPM"}
     )
