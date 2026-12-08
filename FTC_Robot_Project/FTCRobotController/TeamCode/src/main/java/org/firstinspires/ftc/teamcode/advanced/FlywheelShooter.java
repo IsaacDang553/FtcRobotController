@@ -26,7 +26,7 @@ final class FlywheelShooter {
     private final double ticksPerRev = AdvancedSettings.WHEEL_TICKS_PER_REV;
     private final double maxRpm = AdvancedSettings.MAX_WHEEL_RPM;
     private double rpmTolerance = AdvancedSettings.RPM_TOLERANCE;
-    private final double settleSeconds = AdvancedSettings.RPM_SETTLE_SECONDS;
+    private double settleSeconds = AdvancedSettings.RPM_SETTLE_SECONDS;
     private final double recoveryExtraRpm = AdvancedSettings.FLYWHEEL_RECOVERY_EXTRA_RPM;
     private final double recoverySeconds = AdvancedSettings.FLYWHEEL_RECOVERY_SECONDS;
     private final double currentLimit = AdvancedSettings.FLYWHEEL_CURRENT_LIMIT_AMPS;
@@ -67,6 +67,7 @@ final class FlywheelShooter {
     private double highCurrentSince = Double.NaN;
     private double currentAmps = Double.NaN;
     private double batteryVolts = Double.NaN;
+    private double holdStartVolts = Double.NaN;
     private boolean atSpeed;
     private boolean fault;
     private int pulses;
@@ -193,6 +194,7 @@ final class FlywheelShooter {
             retract();
             velocityTrim.reset();
             target = rpm;
+            holdStartVolts = validBatteryVoltage(batteryVolts) ? batteryVolts : Double.NaN;
             spinStart = now;
             lastInBand = inBandSince = firstSpinUp = Double.NaN;
             recoveryUntil = Double.NaN;
@@ -240,6 +242,7 @@ final class FlywheelShooter {
                 driveRpm = Math.min(maxRpm, target + Math.min(recoveryExtraRpm, target * 0.10));
             }
             if (velocityTrimEnabled && !overspeedCoasting && !recoveryAssist && commandRpm == target) {
+                velocityTrim.setSupplyScale(supplyAssistScale());
                 driveRpm = velocityTrim.update(now, target, actual, maxRpm, toleranceRpm(target));
             } else {
                 velocityTrim.reset();
@@ -276,7 +279,8 @@ final class FlywheelShooter {
             return;
         }
         status = coasting ? "Coasting after overspeed"
-                : rpmReady() ? "READY RPM" : "Spin-up / recovery";
+                : rpmReady() ? "READY RPM" : velocityCorrectionLimited()
+                ? "Correction limit: check load / voltage / PIDF" : "Spin-up / recovery";
 
         if (feed == Feed.PUSHING && (!feedAllowed || now >= deadline)) {
             boolean delivered = feedAllowed && now >= deadline;
@@ -331,6 +335,20 @@ final class FlywheelShooter {
         }
     }
 
+    private static boolean validBatteryVoltage(double volts) {
+        return Double.isFinite(volts) && volts > 0;
+    }
+
+    private double supplyAssistScale() {
+        if (!AdvancedSettings.FLYWHEEL_SAG_BACKOFF || !validBatteryVoltage(batteryVolts)) return 1;
+        if (!validBatteryVoltage(holdStartVolts)) holdStartVolts = batteryVolts;
+        double start = AdvancedSettings.FLYWHEEL_SAG_START_VOLTS;
+        double full = AdvancedSettings.FLYWHEEL_SAG_FULL_VOLTS;
+        if (!Double.isFinite(start) || !Double.isFinite(full) || start <= 0 || full <= start) return 1;
+        double sag = holdStartVolts - batteryVolts;
+        return Math.max(0, Math.min(1, (full - sag) / (full - start)));
+    }
+
     private boolean currentLimitExceeded(double now) {
         if (!Double.isFinite(currentAmps)) {
             fail("Flywheel current unavailable");
@@ -363,6 +381,8 @@ final class FlywheelShooter {
             retract();
         } finally {
             target = commandRpm = motorCommandRpm = 0;
+            holdStartVolts = Double.NaN;
+            velocityTrim.setSupplyScale(1);
             velocityTrim.reset();
             recoveryUntil = Double.NaN;
             recoveryArmed = false;
@@ -434,6 +454,20 @@ final class FlywheelShooter {
     }
 
     double velocityCorrectionRpm() { return velocityTrim.offsetRpm(); }
+    void setSpinupAssist(boolean enabled) { velocityTrim.setSpinupAssist(enabled); }
+
+    private boolean velocityCorrectionLimited() {
+        return velocityTrimEnabled && velocityTrim.limited() && target > 0
+                && Math.abs(actual-target) > readyBandRpm();
+    }
+
+    void setReadySettleSeconds(double seconds) {
+        if (!Double.isFinite(seconds) || seconds < .08 || seconds > 1)
+            throw new IllegalArgumentException("RPM settling must be from 0.08 to 1 second");
+        if (settleSeconds != seconds) {
+            settleSeconds=seconds;inBandSince=Double.NaN;atSpeed=false;
+        }
+    }
 
     boolean recoveryAssistEnabled() {
         return recoveryAssist;
@@ -538,7 +572,7 @@ final class FlywheelShooter {
             shotRow("Target RPM", "%.0f%s", displayedTarget, target > 0 ? "" : " | OFF");
             shotRow("Actual RPM", "%.0f | %s", actual,
                     target == 0 ? "OFF" : rpmReady() ? "READY" : "WAIT");
-            if (fault || wheel == null) {
+            if (fault || wheel == null || velocityCorrectionLimited()) {
                 shotRow("Flywheel", "%s", status);
             }
         } else {

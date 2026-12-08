@@ -176,6 +176,8 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
             shooter.setRecoveryAssist(false);
             // Correct persistent measured offset without changing the requested shot RPM or its READY band.
             shooter.setVelocityTrimEnabled(AdvancedSettings.BLOCKS_FLYWHEEL_AUTO_TRIM);
+            shooter.setReadySettleSeconds(AdvancedSettings.BLOCKS_RPM_SETTLE_SECONDS);
+            shooter.setSpinupAssist(AdvancedSettings.BLOCKS_FLYWHEEL_SPINUP_ASSIST);
         }
 
         synchronized void startMonitor() {
