@@ -7,14 +7,19 @@ final class RpmGuard {
 
     static final class Sample {
         final Object source;
-        final double sampledAt, target, actual, tolerance, settle;
+        final double sampledAt, target, actual, tolerance, settle, command;
         final boolean held, ready;
         final String reason;
         Sample(Object source, double sampledAt, double target, double actual, double tolerance,
                double settle, boolean held, boolean ready, String reason) {
+            this(source,sampledAt,target,actual,tolerance,settle,held,ready,reason,Double.NaN);
+        }
+        Sample(Object source, double sampledAt, double target, double actual, double tolerance,
+               double settle, boolean held, boolean ready, String reason, double command) {
             this.source = source; this.sampledAt = sampledAt; this.target = target;
             this.actual = actual; this.tolerance = tolerance; this.settle = settle;
             this.held = held; this.ready = ready; this.reason = reason;
+            this.command = command;
         }
         static Sample unavailable(double now) {
             return new Sample(null, now, 0, Double.NaN, 0, 0, false, false, "Start a valid RPM hold first");

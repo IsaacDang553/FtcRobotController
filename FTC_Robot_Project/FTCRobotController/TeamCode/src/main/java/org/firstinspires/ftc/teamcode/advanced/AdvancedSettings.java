@@ -47,8 +47,12 @@ public final class AdvancedSettings {
     public static double RPM_TOLERANCE = 50.0;
     public static double RPM_SETTLE_SECONDS = 0.22;
     public static boolean BLOCKS_FLYWHEEL_AUTO_TRIM = true;
-    public static double BLOCKS_RPM_SETTLE_SECONDS = 0.12;
+    public static double BLOCKS_RPM_SETTLE_SECONDS = 0.08;
     public static boolean BLOCKS_FLYWHEEL_SPINUP_ASSIST = true;
+    public static boolean BLOCKS_FLYWHEEL_FAST_RESPONSE = true;
+    public static double TRANSFER_PREDICTION_SECONDS = 0.12;
+    public static double TRANSFER_MAX_DIP_SECONDS = 0.12;
+    public static double TRANSFER_DIP_TOLERANCES = 3.0;
     // Relative to the measured supply at the beginning of each RPM hold. Heuristics, not
     // battery safety thresholds or a hard current limiter. Only moderate extra assist/learning.
     public static boolean FLYWHEEL_SAG_BACKOFF = true;
@@ -57,11 +61,11 @@ public final class AdvancedSettings {
     public static double FLYWHEEL_RAMP_RPM_PER_SECOND = 1000.0; // 0 applies the setpoint immediately
     public static double FLYWHEEL_CURRENT_LIMIT_AMPS = 0.0; // 0 enables telemetry alone
     public static double FLYWHEEL_CURRENT_LIMIT_SECONDS = 0.35;
-    public static boolean USE_CUSTOM_FLYWHEEL_PIDF = false;
-    public static double FLYWHEEL_PID_P = 0.0;
+    public static boolean USE_CUSTOM_FLYWHEEL_PIDF = true;
+    public static double FLYWHEEL_PID_P = 10.0;
     public static double FLYWHEEL_PID_I = 0.0;
     public static double FLYWHEEL_PID_D = 0.0;
-    public static double FLYWHEEL_PID_F = 0.0;
+    public static double FLYWHEEL_PID_F = 13.0;
     public static boolean FLYWHEEL_RECOVERY_ASSIST = false;
     public static double FLYWHEEL_RECOVERY_EXTRA_RPM = 100.0;
     public static double FLYWHEEL_RECOVERY_SECONDS = 0.12;

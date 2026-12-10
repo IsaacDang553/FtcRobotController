@@ -103,6 +103,15 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
     public static boolean transferOk() { return ServoBlocks.legacyOk(); }
     public static String transferStatus() { return ServoBlocks.legacyStatus(); }
 
+    public static void holdForAuto(double rpm, double tolerance, double deadline) {
+        Session s = getSession(true, false);
+        if (s != null) s.holdForAuto(rpm, tolerance, deadline);
+    }
+    public static void finishAutoHold(LinearOpMode owner) {
+        Session s = ACTIVE.get();
+        if (s != null && s.owner == owner) s.close();
+    }
+
     static RpmGuard.Sample rpmSample(LinearOpMode expectedOwner) {
         Session s = ACTIVE.get();
         return s != null && s.owner == expectedOwner && !s.closed
@@ -162,28 +171,20 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
         });
         private double requestedRpm;
         private double displayedRpm;
+        private double autoDeadline = Double.POSITIVE_INFINITY;
+        private Object holdSource = new Object();
         volatile boolean closed;
 
         Session(LinearOpMode owner, boolean withFeeder) {
             this.owner = owner;
             shooter = FlywheelShooter.open(owner.hardwareMap, withFeeder);
-            // Let the Hub's velocity loop reach and hold the selected RPM directly. Cutting its
-            // target to zero on each overspeed creates coast/restart cycles around a tight band.
-            shooter.setRampRate(0);
-            shooter.setOverspeedCoasting(false);
-            // Disable shot-recovery kicks; the measured offset trim below learns only gradual
-            // bias after the speed trend settles. The logical shot target stays fixed.
-            shooter.setRecoveryAssist(false);
-            // Correct persistent measured offset without changing the requested shot RPM or its READY band.
-            shooter.setVelocityTrimEnabled(AdvancedSettings.BLOCKS_FLYWHEEL_AUTO_TRIM);
-            shooter.setReadySettleSeconds(AdvancedSettings.BLOCKS_RPM_SETTLE_SECONDS);
-            shooter.setSpinupAssist(AdvancedSettings.BLOCKS_FLYWHEEL_SPINUP_ASSIST);
+            shooter.configureCompetitionHold();
         }
 
         synchronized void startMonitor() {
             if (!closed) {
                 // The Hub regulates speed continuously; this timer checks readiness and faults.
-                monitor.scheduleWithFixedDelay(this::poll, 0, 25, TimeUnit.MILLISECONDS);
+                monitor.scheduleWithFixedDelay(this::poll, 0, 20, TimeUnit.MILLISECONDS);
             }
         }
 
@@ -196,6 +197,14 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
                 toggle.update(false, true);
                 applyRpm(rpm, extraRpm);
             }
+        }
+        synchronized void holdForAuto(double rpm, double tolerance, double deadline) {
+            if (!Double.isFinite(deadline) || seconds() >= deadline) {
+                close();
+                return;
+            }
+            autoDeadline = deadline;
+            setRpm(rpm, tolerance);
         }
 
         synchronized void updateToggle(double rpm, boolean pressed, boolean stopPressed) {
@@ -214,6 +223,8 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
                     ? extraRpm : AdvancedSettings.RPM_TOLERANCE);
             boolean marginChanged = shooter.setOverspeedMargin(Double.POSITIVE_INFINITY);
             if (rpm != requestedRpm || toleranceChanged || marginChanged) {
+                // A quick OFF/ON between transfer polls still starts a new readiness interval.
+                holdSource = new Object();
                 requestedRpm = rpm;
                 shooter.update(seconds(), requestedRpm, true, false);
             }
@@ -251,8 +262,9 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
             boolean held = usable() && shooter.validRpm(requestedRpm) && !shooter.faulted();
             String reason = shooter.faulted() ? shooter.status()
                     : held ? "Waiting for steady RPM" : "Start a valid RPM hold first";
-            return new RpmGuard.Sample(this, shooter.sampleTime(), requestedRpm, shooter.actualRpm(),
-                    shooter.toleranceRpm(requestedRpm), shooter.settleSeconds(), held, shooter.rpmReady(), reason);
+            return new RpmGuard.Sample(holdSource, shooter.sampleTime(), requestedRpm, shooter.actualRpm(),
+                    shooter.toleranceRpm(requestedRpm), shooter.settleSeconds(), held, shooter.rpmReady(), reason,
+                    shooter.commandRpm());
         }
         synchronized boolean ownsFeeder(Object controller, int port) { return shooter.ownsFeeder(controller, port); }
 
@@ -261,7 +273,7 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
         }
 
         private synchronized void poll() {
-            if (!usable()) {
+            if (!usable() || seconds() >= autoDeadline) {
                 close();
                 return;
             }

@@ -63,7 +63,9 @@ public final class MecanumDrive {
                 RevHubOrientationOnRobot.UsbFacingDirection.DOWN;
 
         // Enable after verifying X, Y, and heading in OdometryPoseTest.
-        public boolean useOdometryPods = false;
+        public boolean useOdometryPods = true;
+        // Pinpoint V2 with two four-bar pods. False restores the old Hub-connected pod reader.
+        public boolean usePinpoint = true;
 
         // UNTUNED: measure scales with ForwardPushTest and LateralPushTest,
         // then follow the drive-encoder tuning sequence before powered paths.
@@ -272,7 +274,7 @@ public final class MecanumDrive {
         voltageSensor = hardwareMap.voltageSensor.iterator().next();
 
         localizer = useOdometryPods
-                ? new TwoPodLocalizer(hardwareMap, lazyImu.get(), pose)
+                ? createTrackingLocalizer(hardwareMap, pose)
                 : new DriveLocalizer(pose);
 
         FlightRecorder.write("MECANUM_PARAMS", PARAMS);
@@ -476,8 +478,26 @@ public final class MecanumDrive {
         }
     }
 
+    /** Shared by movement blocks, routes, shake and the hand-push setup test. */
+    public static Localizer createTrackingLocalizer(HardwareMap hardwareMap, Pose2d pose) {
+        if (PARAMS.usePinpoint) return new PinpointLocalizer(hardwareMap, pose);
+        IMU imu = new LazyHardwareMapImu(hardwareMap, "imu", new RevHubOrientationOnRobot(
+                PARAMS.logoFacingDirection, PARAMS.usbFacingDirection)).get();
+        return new TwoPodLocalizer(hardwareMap, imu, pose);
+    }
+
     public PoseVelocity2d updatePoseEstimate() {
-        PoseVelocity2d vel = localizer.update();
+        PoseVelocity2d vel;
+        try {
+            vel = localizer.update();
+        } catch (RuntimeException trackingFailure) {
+            // Never keep driving on a stale pose after a CRC, missing-pod or sensor fault.
+            for (DcMotorEx motor : Arrays.asList(leftFront, leftBack, rightBack, rightFront)) {
+                try { motor.setPower(0); }
+                catch (RuntimeException stopFailure) { trackingFailure.addSuppressed(stopFailure); }
+            }
+            throw trackingFailure;
+        }
         poseHistory.add(localizer.getPose());
         
         while (poseHistory.size() > 100) {

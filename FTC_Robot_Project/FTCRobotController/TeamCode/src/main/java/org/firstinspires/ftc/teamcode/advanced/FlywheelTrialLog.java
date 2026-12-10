@@ -73,6 +73,7 @@ final class FlywheelTrialLog implements AutoCloseable {
             extraRpm = AdvancedSettings.FLYWHEEL_RECOVERY_EXTRA_RPM;
             assistSeconds = AdvancedSettings.FLYWHEEL_RECOVERY_SECONDS;
             tolerance = shooter.toleranceRpm(target);
+            settle = shooter.settleSeconds();
             pidf = shooter.velocityPidf();
         }
 

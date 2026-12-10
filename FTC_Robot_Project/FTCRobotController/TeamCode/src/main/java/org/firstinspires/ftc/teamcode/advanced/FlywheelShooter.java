@@ -257,7 +257,8 @@ final class FlywheelShooter {
         }
 
         boolean rampComplete = commandRpm == target;
-        boolean inBand = rampComplete && Double.isNaN(recoveryUntil) && Math.abs(actual - target) <= readyBandRpm();
+        boolean inBand = rampComplete && Double.isNaN(recoveryUntil)
+                && !velocityTrim.assisting() && Math.abs(actual - target) <= readyBandRpm();
         if (rampComplete && (inBand || Double.isNaN(lastInBand))) {
             lastInBand = now;
         }
@@ -412,6 +413,16 @@ final class FlywheelShooter {
         return wheel != null && rpm > 0 && rpm <= maxRpm && Double.isFinite(rpm);
     }
 
+    void configureCompetitionHold() {
+        setRampRate(0);
+        setOverspeedCoasting(false);
+        setRecoveryAssist(false);
+        setVelocityTrimEnabled(AdvancedSettings.BLOCKS_FLYWHEEL_AUTO_TRIM);
+        setReadySettleSeconds(AdvancedSettings.BLOCKS_RPM_SETTLE_SECONDS);
+        setSpinupAssist(AdvancedSettings.BLOCKS_FLYWHEEL_SPINUP_ASSIST);
+        setFastResponse(AdvancedSettings.BLOCKS_FLYWHEEL_FAST_RESPONSE);
+    }
+
     void setRampRate(double rpmPerSecond) {
         if (!Double.isFinite(rpmPerSecond) || rpmPerSecond < 0) {
             throw new IllegalArgumentException("Flywheel ramp must be finite and nonnegative");
@@ -455,6 +466,7 @@ final class FlywheelShooter {
 
     double velocityCorrectionRpm() { return velocityTrim.offsetRpm(); }
     void setSpinupAssist(boolean enabled) { velocityTrim.setSpinupAssist(enabled); }
+    void setFastResponse(boolean enabled) { velocityTrim.setFastResponse(enabled); }
 
     private boolean velocityCorrectionLimited() {
         return velocityTrimEnabled && velocityTrim.limited() && target > 0
@@ -506,6 +518,7 @@ final class FlywheelShooter {
     }
 
     double sampleTime() { return lastUpdate; }
+    double commandRpm() { return motorCommandRpm; }
     double settleSeconds() { return settleSeconds; }
     boolean ownsFeeder(Object controller, int port) {
         return feeder != null && feeder.getController() == controller && feeder.getPortNumber() == port;

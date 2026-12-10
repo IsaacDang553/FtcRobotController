@@ -53,7 +53,8 @@ public final class Shake extends BlocksOpModeCompanion {
         begin(degrees,power,swayInches,1,seconds);
     }
     @ExportToBlocks(tooltip="Stop shaking and cut drivetrain power now. An interrupted shake does not recenter.")
-    public static void stop(){Session s=ACTIVE.get();if(s!=null&&s.owner==linearOpMode)s.close();}
+    public static void stop(){stopFor(linearOpMode);}
+    static void stopFor(LinearOpMode owner){Session s=ACTIVE.get();if(s!=null&&s.owner==owner)s.close();}
     @ExportToBlocks(tooltip="Boolean: the shake or its final recenter is still running. Use in IF/WHILE.")
     public static boolean active(){Session s=readSession();return s!=null&&s.active(s.task());}
     @ExportToBlocks(tooltip="Boolean: the last shake completed its cycles and settled near its starting pose.")

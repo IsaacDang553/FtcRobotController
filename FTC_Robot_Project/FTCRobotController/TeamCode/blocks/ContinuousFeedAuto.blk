@@ -1,0 +1,58 @@
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="procedures_defnoreturn" deletable="false" x="25" y="20">
+    <field name="NAME">runOpMode</field>
+    <statement name="STACK">
+      <block type="linearOpMode_waitForStart">
+        <next>
+          <block type="misc_callJava_noReturn">
+            <mutation methodLookupString="org.firstinspires.ftc.teamcode.ShooterAuto feedUntilPark(java.lang.String,java.lang.String,double,double,double,double) void" fullClassName="org.firstinspires.ftc.teamcode.ShooterAuto" simpleName="ShooterAuto" parameterCount="6" returnType="void" color="289" heading="call Java method" comment="Call once after START. If other steps ran first, plug in seconds from the timer you reset at START." tooltip="Run intake, RPM hold and adaptive transfer until 24.5 s, then stop them and return to your parking blocks." accessMethod="callJava" convertReturnValue="" argLabel0="Transfer name" argType0="java.lang.String" argAuto0="" argLabel1="Intake name" argType1="java.lang.String" argAuto1="" argLabel2="Target RPM" argType2="double" argAuto2="" argLabel3="Tolerance RPM" argType3="double" argAuto3="" argLabel4="Maximum transfer power" argType4="double" argAuto4="" argLabel5="Seconds since START" argType5="double" argAuto5="" />
+            <field name="CLASS_NAME">ShooterAuto</field>
+            <field name="METHOD_NAME">feedUntilPark</field>
+            <value name="ARG0">
+              <shadow type="text">
+                <field name="TEXT">transfer</field>
+              </shadow>
+            </value>
+            <value name="ARG1">
+              <shadow type="text">
+                <field name="TEXT">testmotor1</field>
+              </shadow>
+            </value>
+            <value name="ARG2">
+              <shadow type="math_number">
+                <field name="NUM">2250.0</field>
+              </shadow>
+            </value>
+            <value name="ARG3">
+              <shadow type="math_number">
+                <field name="NUM">50.0</field>
+              </shadow>
+            </value>
+            <value name="ARG4">
+              <shadow type="math_number">
+                <field name="NUM">1.0</field>
+              </shadow>
+            </value>
+            <value name="ARG5">
+              <shadow type="math_number">
+                <field name="NUM">0.0</field>
+              </shadow>
+            </value>
+            <next>
+              <block type="controls_if">
+                <comment pinned="false" h="70" w="260">Place your existing parking blocks inside this IF after the shooter has stopped.</comment>
+                <value name="IF0">
+                  <block type="linearOpMode_opModeIsActive" />
+                </value>
+              </block>
+            </next>
+          </block>
+        </next>
+      </block>
+    </statement>
+  </block>
+</xml>
+<Extra>
+  <OpModeMeta flavor="AUTONOMOUS" group="Team" />
+  <Enabled value="true" />
+</Extra>
