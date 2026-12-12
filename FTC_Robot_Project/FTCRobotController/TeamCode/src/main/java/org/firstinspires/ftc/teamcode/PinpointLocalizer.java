@@ -7,6 +7,9 @@ import com.acmerobotics.roadrunner.Rotation2d;
 import com.acmerobotics.roadrunner.Vector2d;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.IMU;
+import com.acmerobotics.roadrunner.Twist2d;
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 
@@ -19,7 +22,7 @@ public final class PinpointLocalizer implements Localizer {
         // Verify physical measurements and hand-push/rotation tests before powered routes.
         public double xPodLeftMm = -3.048;
         public double yPodForwardMm = -87.122;
-        public boolean reverseX = true;
+        public boolean reverseX = false;
         public boolean reverseY = true;
     }
     public static Params PARAMS = new Params();
@@ -157,15 +160,81 @@ public final class PinpointLocalizer implements Localizer {
         reading.validate();
         rawPose=new Pose2d(reading.x, reading.y, reading.h);
     }
+    // Optional mode for a vertical Pinpoint. Only raw counts come from the board.
+    private IMU hub;
+    private Pose2d hubPose;
+    private double previousYaw;
+    private int previousX, previousY;
+    private long previousTime;
+
+    void useHubYaw(IMU imu, Pose2d origin) {
+        hub = imu;
+        refreshReady();
+        baseline(origin);
+    }
+
+    private void baseline(Pose2d origin) {
+        hubPose = origin;
+        previousX = driver.getEncoderX();
+        previousY = driver.getEncoderY();
+        previousYaw = yaw();
+        previousTime = System.nanoTime();
+    }
+
+    private double yaw() {
+        double value = hub.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
+        if (!Double.isFinite(value)) throw new IllegalStateException("Invalid Control Hub yaw");
+        return value;
+    }
+
+    private PoseVelocity2d updateFromHub() {
+        int x = driver.getEncoderX();
+        int y = driver.getEncoderY();
+        double heading = yaw();
+        long now = System.nanoTime();
+        double seconds = (now - previousTime) * 1e-9;
+        double turn = Math.IEEEremainder(heading - previousYaw, 2 * Math.PI);
+        // Raw counts ignore Pinpoint direction settings. Apply each sign once.
+        int forward = x - previousX;
+        int left = y - previousY;
+        if (initialParDirection == GoBildaPinpointDriver.EncoderDirection.REVERSED) forward = -forward;
+        if (initialPerpDirection == GoBildaPinpointDriver.EncoderDirection.REVERSED) left = -left;
+        Vector2d delta = centerMotion(forward, left, turn, appliedXOffsetMm, appliedYOffsetMm);
+        hubPose = hubPose.plus(new Twist2d(delta, turn));
+        previousX = x;
+        previousY = y;
+        previousYaw = heading;
+        previousTime = now;
+        double rate = seconds > 0 ? 1 / seconds : 0;
+        return new PoseVelocity2d(delta.times(rate), turn * rate);
+    }
+
+    static Vector2d centerMotion(int forward, int left, double turn, double xLeft, double yForward) {
+        // Same rigid-body offset correction as TwoPodLocalizer, with the SDK four-bar scale.
+        double ticksPerMm = 19.894367218017578;
+        return new Vector2d((forward / ticksPerMm + xLeft * turn) / 25.4,
+                (left / ticksPerMm - yForward * turn) / 25.4);
+    }
+
     @Override public void setPose(Pose2d pose) {
+        if (hub != null) {
+            validatePose(pose);
+            baseline(pose);
+            return;
+        }
         validatePose(pose);
         worldFromPinpoint=pose.times(rawPose.inverse());
     }
-    @Override public Pose2d getPose() { return worldFromPinpoint.times(rawPose); }
-    @Override public PoseVelocity2d update() {
+    @Override public Pose2d getPose() { return hub == null ? worldFromPinpoint.times(rawPose) : hubPose; }
+    private void refreshReady() {
         device.refresh();
         if (device.status()!=GoBildaPinpointDriver.DeviceStatus.READY)
             throw new IllegalStateException("Pinpoint: " + device.status() + ". Stop and check tracking.");
+    }
+
+    @Override public PoseVelocity2d update() {
+        refreshReady();
+        if (hub != null) return updateFromHub();
         Reading reading=device.read();
         adoptReading(reading);
         Vector2d robotVelocity=Rotation2d.fromDouble(-rawPose.heading.log())

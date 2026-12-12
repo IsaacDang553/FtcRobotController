@@ -20,20 +20,20 @@ contain your Hub's saved Blocks programs or active hardware configuration.
 
 | Behavior | Previous profile | New profile |
 | --- | --- | --- |
-| Cold-start internal velocity request | Up to 150% of selected RPM | Up to 145%, capped by configured maximum |
+| Cold-start internal velocity request | Up to 150% of selected RPM | Up to 175%, capped by configured maximum |
 | After a confirmed shot-like RPM drop | Normal native speed regulation and bias trim | A short boost that ends on measured/predicted recovery |
 | Continuous in-band READY wait for RPM Blocks | 0.12 seconds | 0.08 seconds |
 | Nominal background monitor delay | 25 ms | 20 ms |
 | Persistent RPM error correction | 2.0 gain per second, at most 500 RPM/s | 3.0 gain per second, at most 800 RPM/s with a target-relative cap |
 
-At a selected 2250 RPM, the initial internal velocity request can be 3262.5 RPM.
+At a selected 2250 RPM, the initial internal velocity request can be 3937.5 RPM.
 This requests stronger acceleration; the logical shooting target remains
-2250 RPM. Startup assist tapers with measured acceleration and ends at 85% of target or after
-0.60 seconds. It does not restart after every ball.
+2250 RPM. Startup assist ends at 80% measured target, predicted approach or
+0.6 seconds, whichever comes first. It does not restart after every ball.
 
 The separate recovery boost arms after steady, in-band readings. Two separated
-low readings must confirm a drop larger than max(1.25 times the selected
-tolerance, 2.5% of selected RPM). The temporary addition is capped at 30% of
+low readings must confirm a drop larger than max(1.5 times the selected
+tolerance, 5% of selected RPM). The temporary addition is capped at 30% of
 selected RPM above the normal corrected command and always respects the
 configured maximum. It ends after at most 0.22 seconds, or sooner when measured
 or predicted speed approaches the shooting target. The temporary addition is
@@ -68,7 +68,13 @@ All 79 production Java files compile together against the available FTC SDK
 Offline suites cover the new motor response, prior velocity correction,
 Blocks, servo/transfer gating, shake, telemetry and Pinpoint behavior.
 
-The current profile addresses the team’s measured 500 RPM overshoot. Record peak RPM and time to settled READY in the flywheel test to compare it on the robot.
+In 36 paired first-order motor models at 2250 RPM, startup averaged
+1.243 -> 1.015 seconds and READY recovery after a 450-RPM drop averaged
+0.555 -> 0.335 seconds. Startup and recovery each improved in 35 of 36 cases.
+Models vary response time, command latency and persistent RPM bias. Additional
+checks exercise repeated noisy shot cycles at 1000, 2250, 4000 and 5800 RPM,
+boost time limits, overspeed release, sample gaps, stopped rotors and faults.
+These figures are simulations, not measured timings from your robot.
 
 After installation, use your normal target/tolerance and time START to READY,
 then watch raw RPM through a short shooting sequence. Confirm that each ball

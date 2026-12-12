@@ -178,7 +178,18 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
         Session(LinearOpMode owner, boolean withFeeder) {
             this.owner = owner;
             shooter = FlywheelShooter.open(owner.hardwareMap, withFeeder);
-            shooter.configureCompetitionHold();
+            // Let the Hub's velocity loop reach and hold the selected RPM directly. Cutting its
+            // target to zero on each overspeed creates coast/restart cycles around a tight band.
+            shooter.setRampRate(0);
+            shooter.setOverspeedCoasting(false);
+            // Keep the legacy fixed-duration kick disabled. The trim helper uses a separate,
+            // feedback-ended recovery boost after confirmed RPM drops in the fast profile.
+            shooter.setRecoveryAssist(false);
+            // Correct persistent measured offset without changing the requested shot RPM or its READY band.
+            shooter.setVelocityTrimEnabled(AdvancedSettings.BLOCKS_FLYWHEEL_AUTO_TRIM);
+            shooter.setReadySettleSeconds(AdvancedSettings.BLOCKS_RPM_SETTLE_SECONDS);
+            shooter.setSpinupAssist(AdvancedSettings.BLOCKS_FLYWHEEL_SPINUP_ASSIST);
+            shooter.setFastResponse(AdvancedSettings.BLOCKS_FLYWHEEL_FAST_RESPONSE);
         }
 
         synchronized void startMonitor() {

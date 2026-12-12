@@ -15,11 +15,6 @@ final class FlywheelVelocityTrim {
     private boolean limited;
     private boolean spinupAssistEnabled, spinup;
     private boolean fastResponse, recovery, recoveryArmed;
-    private static final double START_EXTRA_FRACTION = .45;
-    private double startupExtra;
-    private double approachReduction;
-    private double overspeedReduction;
-    private boolean learningStartup;
     private double recoveryUntil, recoveryExtra, settledSince = Double.NaN;
     private int dipSamples;
 
@@ -30,27 +25,21 @@ final class FlywheelVelocityTrim {
         if(target!=requested){
             reset();target=requested;started=sampledAt=now;actualAtSample=actual;
             spinup=spinupAssistEnabled&&actual<.80*target;
-            learningStartup = spinup && fastResponse;
-            startupExtra = Math.min(START_EXTRA_FRACTION * target, Math.max(0, .85 * target - actual));
             return command(maxRpm);
         }
         double dt=now-sampledAt;
         if(dt<0){reset();return requested;}
         // Fresh encoder feedback can end assist immediately, even between trim-learning ticks.
-        if(spinup&&(actual >= (fastResponse ? .85 * target : .80 * target) || now-started>=.60)){
+        if(spinup&&(actual>=.80*target||now-started>=.60)){
             spinup=false;quietSince=Double.NaN;freezeUntil=Math.max(freezeUntil,now+.10);
         }
         // End the temporary shot boost on every fresh reading, including between learning ticks.
         if(recovery&&(actual>=target-.5*tolerance||now>=recoveryUntil))endRecovery(now);
-        if (actual <= target + tolerance) overspeedReduction = 0;
-        if (actual < .75 * target || actual < actualAtSample) approachReduction = 0;
         if(dt<(fastResponse?.020:PERIOD))return command(maxRpm);
         double change=actual-actualAtSample;
         sampledAt=now;actualAtSample=actual;
         if(dt>MAX_SAMPLE_GAP){
             spinup=false;
-            overspeedReduction=approachReduction=0;
-            learningStartup=false;
             recovery=recoveryArmed=false;recoveryExtra=0;settledSince=Double.NaN;dipSamples=0;
             filteredSlope=0;quietSince=Double.NaN;freezeUntil=now+.18;
             overspeedSince=Double.NaN;overspeedSamples=0;
@@ -58,19 +47,7 @@ final class FlywheelVelocityTrim {
         }
         // Filter only the learning trend. READY and telemetry still use unfiltered actual RPM.
         filteredSlope+=dt/(.08+dt)*(change/dt-filteredSlope);
-        // Ease drive before crossing the band only while fresh samples confirm a fast rise.
-        approachReduction = 0;
-        if (learningStartup && now - started < 2 && actual >= .75 * target && change > 0) {
-            double rise = Math.max(0, Math.min(filteredSlope, change / dt));
-            double projectedExcess = actual + .10 * rise - target - tolerance;
-            approachReduction = Math.min(.20 * target, Math.max(0, projectedExcess));
-        }
-        if (spinup && fastResponse) {
-            // Allow for encoder and command latency as the wheel approaches the ready band.
-            double risingRate = Math.max(0, Math.max(filteredSlope, .65 * change / dt));
-            double remaining = .85 * target - actual - .12 * risingRate;
-            startupExtra = Math.max(0, Math.min(START_EXTRA_FRACTION * target, Math.rint(remaining)));
-        } else if(spinup){
+        if(spinup){
             double approaching=actual+Math.max(0,filteredSlope)*.08;
             if(actual>=.80*target||approaching>=.90*target||now-started>=.60){
                 spinup=false;quietSince=Double.NaN;freezeUntil=now+.10;
@@ -78,26 +55,12 @@ final class FlywheelVelocityTrim {
         }
         if(spinup)return command(maxRpm);
         if(fastResponse&&updateRecovery(now,actual,tolerance,change,dt))return command(maxRpm);
-        if (recoveryArmed || now - started >= 2.0) learningStartup = false;
         boolean transientLoad=Math.abs(change/dt)>Math.max(600,.40*target);
-        if(transientLoad){quietSince=Double.NaN;freezeUntil=now+(learningStartup ? .04 : .18); }
+        if(transientLoad){quietSince=Double.NaN;freezeUntil=now+.18;}
         if(actual>target+tolerance){
             if(Double.isNaN(overspeedSince))overspeedSince=now;
             overspeedSamples++;
         }else{overspeedSince=Double.NaN;overspeedSamples=0;}
-        // After confirmed overspeed, unload the wheel. Release early when it is already slowing.
-        if (fastResponse && overspeedSamples >= 2 && now - overspeedSince >= .020) {
-            double fallingRate = Math.min(0, Math.min(filteredSlope, .65 * change / dt));
-            double projectedExcess = actual + .12 * fallingRate - target - tolerance;
-            overspeedReduction = Math.min(.30 * target, 1.25 * Math.max(0, projectedExcess));
-            if (overspeedReduction > 0) {
-                offset = Math.min(0, offset);
-                learningStartup = false;
-                quietSince = Double.NaN;
-                freezeUntil = now + .10;
-                return command(maxRpm);
-            }
-        }
         if(offset>0&&overspeedSamples>=3&&now-overspeedSince>=.06){
             // Remove learned extra drive sooner after confirmed overspeed. Never turn it into
             // a negative kick or cut the wheel target to zero because of a brief high reading.
@@ -118,9 +81,8 @@ final class FlywheelVelocityTrim {
         // command shaping only; the READY band still uses the current raw encoder reading.
         double predictedError=error-.10*filteredSlope;
         if(error*predictedError<=0)return command(maxRpm);
-        double rate = learningStartup ? Math.min(2200, .95 * target)
-                : Math.min(fastResponse ? 800 : MAX_RATE, (fastResponse ? .35 : .25) * target);
-        double gain = learningStartup ? 12.0 : (fastResponse ? 3.0 : GAIN_PER_SECOND);
+        double rate=Math.min(fastResponse?800:MAX_RATE,(fastResponse?.35:.25)*target);
+        double gain=fastResponse?3.0:GAIN_PER_SECOND;
         double step=Math.max(-rate*dt,Math.min(rate*dt,gain*predictedError*dt));
         double limit=MAX_FRACTION*target;
         // Explicit anti-windup: the native velocity request stays within the configured maximum.
@@ -173,8 +135,8 @@ final class FlywheelVelocityTrim {
         quietSince=Double.NaN;freezeUntil=Math.max(freezeUntil,now+.12);
     }
     private double command(double maxRpm){
-        double request=spinup?(fastResponse ? target + startupExtra : 1.50 * target):target+Math.rint(offset)+recoveryExtra-overspeedReduction;
-        return Math.max(0,Math.min(maxRpm,request - approachReduction));
+        double request=spinup?(fastResponse?1.75:1.50)*target:target+Math.rint(offset)+recoveryExtra;
+        return Math.max(0,Math.min(maxRpm,request));
     }
     // Compatibility with the supply-aware bridge. Relative battery sag alone does not
     // establish excessive current, so it no longer suppresses startup or normal correction.
@@ -185,5 +147,5 @@ final class FlywheelVelocityTrim {
     boolean assisting(){return spinup||recovery;}
     double offsetRpm(){return offset;}
     boolean limited(){return limited;}
-    void reset(){overspeedReduction=approachReduction=0;learningStartup=false;target=Double.NaN;offset=0;started=sampledAt=actualAtSample=filteredSlope=freezeUntil=0;quietSince=overspeedSince=Double.NaN;overspeedSamples=0;limited=false;spinup=false;recovery=recoveryArmed=false;recoveryExtra=recoveryUntil=0;settledSince=Double.NaN;dipSamples=0;}
+    void reset(){target=Double.NaN;offset=0;started=sampledAt=actualAtSample=filteredSlope=freezeUntil=0;quietSince=overspeedSince=Double.NaN;overspeedSamples=0;limited=false;spinup=false;recovery=recoveryArmed=false;recoveryExtra=recoveryUntil=0;settledSince=Double.NaN;dipSamples=0;}
 }

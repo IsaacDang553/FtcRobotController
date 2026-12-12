@@ -26,9 +26,6 @@ public final class FlywheelRpmTest extends LinearOpMode {
     private static final double RPM_REPEAT_INTERVAL_SECONDS = 0.06;
 
     private Trial spin;
-    private double firstBandSeconds = Double.NaN;
-    private String oneSecondReading = "Waiting for trial";
-    private String startupResult = "Waiting for trial";
     private Trial shot;
     private Trial manualShot;
     private double manualDipSince = Double.NaN;
@@ -42,8 +39,6 @@ public final class FlywheelRpmTest extends LinearOpMode {
             Result finish = Result.ERROR;
             try {
                 telemetry.setMsTransmissionInterval(100);
-                shooter.configureCompetitionHold();
-                if (shooter.velocityPidf() != null) telemetry.addData("Velocity PIDF", shooter.velocityPidf());
                 showButtons();
                 telemetry.addLine("LB released | D-pad up/down RPM | left/right distance 1 in (hold)");
                 telemetry.addLine("Stick clicks: left tolerance -10 | right +10 RPM | RB assist");
@@ -73,7 +68,7 @@ public final class FlywheelRpmTest extends LinearOpMode {
         double rpm = Math.max(minRpm, Math.min(maxRpm, positiveOr(AdvancedSettings.SHOT_RPM, step)));
         double distance = positiveOr(AdvancedSettings.RPM_TEST_DISTANCE_INCHES, 48);
         double tolerance = positiveOr(AdvancedSettings.RPM_TOLERANCE, 30);
-        double ramp = 0; // Competition hold applies its velocity request immediately.
+        double ramp = AdvancedSettings.FLYWHEEL_RAMP_RPM_PER_SECOND;
         double nextRpmRepeat = Double.POSITIVE_INFINITY;
         double nextDistanceRepeat = Double.POSITIVE_INFINITY;
         boolean releasedSinceStart = false;
@@ -151,9 +146,6 @@ public final class FlywheelRpmTest extends LinearOpMode {
                 finishManualShot(log, Result.RELEASED);
                 flushUnscored(log);
                 spin = new Trial(Kind.SPIN_UP, distance, rpm, ramp, now, shooter.pulses());
-                firstBandSeconds = Double.NaN;
-                oneSecondReading = "Sampling";
-                startupResult = "Measuring";
                 spin.captureSettings(shooter);
             } else if (!powered && previouslyPowered) {
                 burst.cancel("released LB");
@@ -190,16 +182,6 @@ public final class FlywheelRpmTest extends LinearOpMode {
 
             if (spin != null) {
                 spin.sample(shooter);
-                double elapsed = now - spin.start;
-                if (Double.isNaN(firstBandSeconds)
-                        && Math.abs(shooter.actualRpm() - rpm) <= shooter.toleranceRpm(rpm)) {
-                    firstBandSeconds = elapsed;
-                }
-                if (elapsed >= 1 && "Sampling".equals(oneSecondReading)) {
-                    oneSecondReading = String.format(java.util.Locale.US,
-                            "%.2f s: %.0f actual / %.0f commanded RPM, %.1f V",
-                            elapsed, shooter.actualRpm(), shooter.commandRpm(), shooter.batteryVolts());
-                }
                 if (shooter.faulted()) {
                     finishSpin(log, Result.RPM_FAULT);
                 } else if (Double.isFinite(shooter.spinUpSeconds())) {
@@ -226,8 +208,6 @@ public final class FlywheelRpmTest extends LinearOpMode {
             }
 
             shooter.showShotTelemetry(telemetry, rpm);
-            telemetry.addData("Startup sample", oneSecondReading);
-            telemetry.addData("Startup result", startupResult);
             telemetry.addData("Distance", "%.0f in", distance);
             telemetry.addData("Test", "%s | assist %s", burst.status(), shooter.recoveryAssistEnabled() ? "ON" : "OFF");
             if (!shooter.faulted() && !shooter.validRpm(rpm)) {
@@ -341,15 +321,8 @@ public final class FlywheelRpmTest extends LinearOpMode {
         }
     }
 
-    private static String secondsText(double value) {
-        return Double.isFinite(value) ? String.format(java.util.Locale.US, "%.2f s", value) : "unreached";
-    }
-
     private void finishSpin(FlywheelTrialLog log, Result result) {
-        startupResult = String.format(java.util.Locale.US, "%s | first band %s | READY %s | peak %.0f RPM",
-                    result, secondsText(firstBandSeconds), secondsText(spin.spinUpSeconds), spin.peakRpm);
-            if ("Sampling".equals(oneSecondReading)) oneSecondReading = "Trial ended before 1 s";
-            spin.result = result;
+        spin.result = result;
         log.record(spin);
         spin = null;
     }

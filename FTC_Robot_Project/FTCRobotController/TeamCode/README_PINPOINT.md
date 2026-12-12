@@ -41,7 +41,7 @@ file is not required. Previous Hub encoder inputs are bypassed in Pinpoint mode.
 | MecanumDrive.PARAMS.usePinpoint | true |
 | PinpointLocalizer.PARAMS.deviceName | pinpoint |
 | Encoder preset | goBILDA_4_BAR_POD |
-| PinpointLocalizer.PARAMS.reverseX | true |
+| PinpointLocalizer.PARAMS.reverseX | false |
 | PinpointLocalizer.PARAMS.reverseY | true |
 | PinpointLocalizer.PARAMS.xPodLeftMm | -3.048 |
 | PinpointLocalizer.PARAMS.yPodForwardMm | -87.122 |

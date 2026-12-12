@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.acmerobotics.roadrunner.Pose2d;
 
 import org.firstinspires.ftc.robotcore.external.BlocksOpModeCompanion;
 import org.firstinspires.ftc.robotcore.external.ExportToBlocks;
@@ -72,10 +73,16 @@ public final class OdometrySequenceBlocks extends BlocksOpModeCompanion {
         if (active == null || !active.opModeIsActive()) {
             return false;
         }
-        Shake.stop();
         try {
-            return OdometrySequence.parse(steps).run(active, radiusInches);
-        } catch (IllegalArgumentException | IllegalStateException failure) {
+            Shake.stop();
+            boolean field = FieldOdometry.isInitialized(active);
+            MecanumDrive drive = FieldOdometry.forRelative(active);
+            Pose2d start = field ? FieldOdometry.sample(active) : drive.localizer.getPose();
+            boolean complete = OdometrySequence.parse(steps, start).run(active, radiusInches, drive);
+            if (!complete && field) FieldOdometry.invalidate(active);
+            return complete;
+        } catch (RuntimeException failure) {
+            FieldOdometry.invalidate(active);
             if (active.opModeIsActive()) {
                 active.telemetry.addData("Sequence", "Aborted - " + failure.getMessage());
                 active.telemetry.update();

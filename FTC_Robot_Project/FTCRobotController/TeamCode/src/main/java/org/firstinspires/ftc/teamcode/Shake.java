@@ -69,6 +69,12 @@ public final class Shake extends BlocksOpModeCompanion {
         double requestedAt=seconds();
         LinearOpMode owner=linearOpMode;
         if(owner==null||!owner.opModeIsActive())return null;
+        // Shake currently constructs its own drive and localizer. Do not let it
+        // reinitialize the IMU or take over motors in an initialized field session.
+        if(FieldOdometry.isInitialized(owner)){
+            failureOwner=owner;failureMessage="Shake unavailable in V6 field mode; use shared odometry moves.";
+            owner.telemetry.addData("Shake",failureMessage);owner.telemetry.update();return null;
+        }
         String error=ShakeMotion.inputError(degrees,power,sway,cycles);
         if(!error.isEmpty()){stop();failureOwner=owner;failureMessage=error;return null;}
         failureMessage="";failureOwner=owner;

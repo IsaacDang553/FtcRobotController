@@ -174,15 +174,16 @@ public final class OdometryMotion {
             return Math.abs(remaining()) <= 0.75 && Math.abs(offLine()) <= 1.5;
         }
 
-        private boolean withinTolerance() {
+        private boolean withinTolerance(double turnToleranceDegrees) {
             if (move.isTurn()) {
-                return Math.abs(headingError()) <= 3.0
+                return Math.abs(headingError()) <= turnToleranceDegrees
                         && (!move.holdsCenter() || positionWithinTolerance());
             }
             return positionWithinTolerance() && Math.abs(headingError()) <= 2.0;
         }
     }
 
+    private static final double BLOCK_TURN_TOLERANCE_DEGREES = 0.3;
     private static final double PROGRESS_INTERVAL = 1.5;
     private static final double MAX_TRANSLATION_OFF_LINE = 4.0;
     private static final double MAX_TRANSLATION_HEADING_ERROR = 8.0;
@@ -194,7 +195,14 @@ public final class OdometryMotion {
     private final LinearOpMode opMode;
     private final MecanumDrive drive;
 
+    private final boolean blocksStartup;
+
     public OdometryMotion(LinearOpMode opMode, MecanumDrive drive) {
+        this(opMode, drive, false);
+    }
+
+    OdometryMotion(LinearOpMode opMode, MecanumDrive drive, boolean blocksStartup) {
+        this.blocksStartup = blocksStartup;
         this.opMode = opMode;
         this.drive = drive;
     }
@@ -225,8 +233,9 @@ public final class OdometryMotion {
             }
 
             double headingError = Math.abs(result.headingError());
-            if (move.isTurn() && headingError > 1.0 && headingError <= 8.0) {
-                if (!trimTurn(result, cancel, show) || !brake(result, cancel, show)) {
+            double trimTolerance = blocksStartup ? BLOCK_TURN_TOLERANCE_DEGREES : 1.0;
+            if (move.isTurn() && headingError > trimTolerance && headingError <= 8.0) {
+                if (!trimTurn(result, cancel, show, trimTolerance) || !brake(result, cancel, show)) {
                     return result;
                 }
                 headingError = Math.abs(result.headingError());
@@ -241,7 +250,7 @@ public final class OdometryMotion {
                     return result;
                 }
             }
-            result.complete = result.withinTolerance();
+            result.complete = result.withinTolerance(blocksStartup ? BLOCK_TURN_TOLERANCE_DEGREES : 3.0);
             result.status = result.complete ? "Complete - within tolerance" : "Stopped - review final pose";
         } catch (IllegalStateException failure) {
             result.status = stopping(cancel) ? "Canceled" : "Aborted - " + failure.getMessage();
@@ -249,6 +258,12 @@ public final class OdometryMotion {
             drive.setDrivePowers(STOPPED);
         }
         return result;
+    }
+
+    static double startupRamp(double elapsed) {
+        // Reach 18% in 90 ms, then resume the normal slope. The caller still
+        // caps the request by distance, cruise power and individual wheel limits.
+        return Math.min(2.0 * elapsed, 0.18 + RAMP_PER_SECOND * (elapsed - 0.09));
     }
 
     private boolean approach(Result result, BooleanSupplier cancel, Consumer<Result> show,
@@ -300,7 +315,8 @@ public final class OdometryMotion {
                 checkpointProgress = progress;
             }
 
-            double ramp = RAMP_PER_SECOND * elapsed;
+            double ramp = blocksStartup && profile == null && move.forwardDrive && !turning
+                    ? startupRamp(elapsed) : RAMP_PER_SECOND * elapsed;
             if (turning) {
                 double turn = Math.min(ramp, Math.min(move.cruisePower, Math.max(0.14, 0.007 * remaining)));
                 applyPower(result, new PoseVelocity2d(STILL, turnDirection * turn));
@@ -366,13 +382,14 @@ public final class OdometryMotion {
         return !stopping(cancel);
     }
 
-    private boolean trimTurn(Result result, BooleanSupplier cancel, Consumer<Result> show) {
+    private boolean trimTurn(Result result, BooleanSupplier cancel, Consumer<Result> show,
+                             double toleranceDegrees) {
         double initialError = Math.abs(result.headingError());
         result.status = "Correcting angle";
         ElapsedTime timer = new ElapsedTime();
         while (timer.seconds() < 0.7 && sample(result, cancel)) {
             double error = result.headingError();
-            if (Math.abs(error) <= 1.0 || Math.abs(error) > initialError + 2.0) {
+            if (Math.abs(error) <= toleranceDegrees || Math.abs(error) > initialError + 2.0) {
                 break;
             }
             applyPower(result, fineTurn(error, result.move.maxWheelPower));
@@ -395,7 +412,9 @@ public final class OdometryMotion {
     }
 
     private static PoseVelocity2d translation(Result result, double fieldX, double fieldY, double power) {
-        double turn = clip(0.018 * result.headingError(), Math.min(0.06, 0.5 * power));
+        // Give straight moves more steering authority as heading error grows.
+        double steeringCap = result.move.forwardDrive ? 0.14 : 0.06;
+        double turn = clip(0.018 * result.headingError(), Math.min(steeringCap, 0.5 * power));
         return translation(result.pose.heading.toDouble(), fieldX, fieldY, power, turn, result.move.maxWheelPower);
     }
 

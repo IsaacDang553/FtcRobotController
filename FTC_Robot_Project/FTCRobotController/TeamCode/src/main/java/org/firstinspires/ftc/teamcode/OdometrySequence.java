@@ -22,15 +22,15 @@ final class OdometrySequence {
         this.legs = legs;
     }
 
-    static OdometrySequence parse(String steps) {
+    static OdometrySequence parse(String steps, Pose2d start) {
         if (steps == null || steps.trim().isEmpty()) {
             throw new IllegalArgumentException("Join at least one odometry step.");
         }
 
         List<Leg> legs = new ArrayList<>();
-        double x = 0;
-        double y = 0;
-        double heading = 0;
+        double x = start.position.x;
+        double y = start.position.y;
+        double heading = Math.toDegrees(start.heading.toDouble());
         String encoded = steps.trim();
         if (encoded.endsWith(";")) {
             encoded = encoded.substring(0, encoded.length() - 1);
@@ -75,14 +75,13 @@ final class OdometrySequence {
         return new OdometrySequence(legs);
     }
 
-    boolean run(LinearOpMode active, double radiusInches) {
+    boolean run(LinearOpMode active, double radiusInches, MecanumDrive drive) {
         if (!Double.isFinite(radiusInches) || radiusInches < 0) {
             throw new IllegalArgumentException("Corner radius must be a finite nonnegative number.");
         }
         if (legs.isEmpty()) {
             return true;
         }
-        MecanumDrive drive = new MecanumDrive(active.hardwareMap, new Pose2d(0, 0, 0), true);
         OdometryMotion motion = new OdometryMotion(active, drive);
         int index = 0;
         while (index < legs.size() && active.opModeIsActive()) {

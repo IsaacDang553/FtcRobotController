@@ -413,16 +413,6 @@ final class FlywheelShooter {
         return wheel != null && rpm > 0 && rpm <= maxRpm && Double.isFinite(rpm);
     }
 
-    void configureCompetitionHold() {
-        setRampRate(0);
-        setOverspeedCoasting(false);
-        setRecoveryAssist(false);
-        setVelocityTrimEnabled(AdvancedSettings.BLOCKS_FLYWHEEL_AUTO_TRIM);
-        setReadySettleSeconds(AdvancedSettings.BLOCKS_RPM_SETTLE_SECONDS);
-        setSpinupAssist(AdvancedSettings.BLOCKS_FLYWHEEL_SPINUP_ASSIST);
-        setFastResponse(AdvancedSettings.BLOCKS_FLYWHEEL_FAST_RESPONSE);
-    }
-
     void setRampRate(double rpmPerSecond) {
         if (!Double.isFinite(rpmPerSecond) || rpmPerSecond < 0) {
             throw new IllegalArgumentException("Flywheel ramp must be finite and nonnegative");
