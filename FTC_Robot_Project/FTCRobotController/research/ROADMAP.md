@@ -1,5 +1,17 @@
 # Roadmap and historical evidence
 
+**V10.3.12** — [Research results](v10312/README.md) prioritize independent tests
+of onset versus release damping and calibration of predictive uncertainty.
+The [future validation design](v10312/SHADOW.md) is pending separate approval.
+
+**V10.3.11** — [Offline results and follow-ups](v10311/README.md) prioritize blinded
+load shapes, quantized estimators and feedback reserve under coupled-motion uncertainty.
+Physical tests remain paused.
+
+**2026-12-13 priority** — [Offline research](offline/README.md) takes precedence
+over physical follow-ups below. Next compare observer coverage under logged jitter
+and quantify coupled-motion error. Defer replacement transfer development.
+
 [Notebook](CURRENT_STATE.md) · [Controller lineage](CONTROLLER_HISTORY.md)
 
 A version on an OpMode is evidence of a named artifact. It need not identify a
@@ -17,7 +29,7 @@ Do not fill gaps by interpolation.
 | V10.0–10.1 | Team roadmap assigns mathematical Blocks and geometric planning. [ModelDriveBlocks](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/ModelDriveBlocks.java) and [HiveAim](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/advanced/HiveAim.java) exist. Exact release attribution and accuracy are unresolved. |
 | V10.2–10.3.4 | [Ready Shot Auto](../V10_2_REFERENCE.txt), [guided calibration](../V10_3_REFERENCE.txt), [10.3.1 fix](../V10_3_1_REFERENCE.txt), [10.3.4 simple lab](../READ_ME.txt). Do not infer missing patch contents. |
 | V10.3.5–10.3.8 | [Archived sessions](EXPERIMENTAL_FINDINGS.md) through 1037, `e983f73` source baseline and `ac6622b` reliability instrumentation. Four V10.3.8 sessions measured. |
-| V10.3.9 | [Three Ball Timing](V10_3_9.md) adds per-call profiling, snapshot-based encoder reads, paced sampling and pulse-linked recovery. Software validation only. |
+| V10.3.9 | [Three Ball Timing](V10_3_9.md) adds per-call profiling, snapshot-based encoder reads, paced sampling and pulse-linked recovery. Installed and registered. Physical validation pending. |
 | V10.4–10.7 | [10.4 ShootingFollowupLab](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/ShootingFollowupLab.java) exists as staged shooting experiments. Integrated movement validation remains proposed. Then investigate unified RPM/Transfer, complete autonomous trials and extended TeleOp response. |
 
 [Future research](FUTURE_RESEARCH.md) defines V11 intelligent shooting, V12 motion,

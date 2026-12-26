@@ -45,7 +45,7 @@ Keep Lab Sync paused during precision timing. Never override a failed gate.
 
 Select the installed revision locally under TeleOp → Diagnostics. V10.3.8 is
 **Three Ball Reliability**. [V10.3.9](V10_3_9.md) is **Three Ball Timing**
-and requires deployment approval before use.
+and is the verified installation as of 2026-12-12.
 Use the [control card](../V10_3_8.md). RB confirms cooldown and the displayed cap.
 BACK or RB ends a session. Release A to stop feeding. X marks an observed exit,
 B a confirmed unsuccessful attempt. Enter late marks before the next start or SDK STOP.

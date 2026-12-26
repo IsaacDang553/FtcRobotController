@@ -24,6 +24,9 @@ reads exported files and does not control motors.
 
 ## Source defaults, pending physical confirmation
 
+See the [hardware register](HARDWARE_CHARACTERIZATION.md) for transfer and flywheel
+part numbers, shaft conventions, tentative ratios and migration restrictions.
+
 The team describes a mecanum chassis with Control and Expansion Hubs. Prior ADB recovery
 identified a Control Hub. Hub ports, Expansion Hub, pod mounting, gearing, sensor presence
 and effective rotation signs require the active hardware configuration and physical checks.

@@ -1,11 +1,14 @@
-# FTC research notebook | 2026-12-12
+# FTC research notebook | 2026-12-13
 
-**Current question:** Can the stationary lab reliably distinguish power regulation, delayed
-I/O, transfer completion and actual ball exits across three balls? The immediate deliverable
-is trustworthy evidence of each outcome. Integration with moving autonomous routines comes later.
+**Current work** is [V10.3.12 robust estimation and autonomous planning](v10312/README.md).
+See the [dashboard](v10312/Dashboard.html), [diagnostic proposal](v10312/SHADOW.md)
+and [previous numerical study](v10311/README.md).
+Physical characterization is paused.
+V10.3.9 at c63ab0e remains the physical reference. Transfer optimization is deferred.
 
 | Topic | Start here |
 |---|---|
+| Hardware | [Configuration register, frozen Core Hex archive and provisional HD Hex transfer](HARDWARE_CHARACTERIZATION.md) |
 | System | [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) |
 | Evidence | [Experimental findings](EXPERIMENTAL_FINDINGS.md) · [Archive audit](audit.py) |
 | Theory | [Mathematical models](MATHEMATICAL_MODELS.md) · [Controller history](CONTROLLER_HISTORY.md) |
@@ -14,9 +17,10 @@ is trustworthy evidence of each outcome. Integration with moving autonomous rout
 
 ## Status by evidence level
 
-- **Pending deployment** — [V10.3.9 timing revision](V10_3_9.md) has passed desktop
-  checks and Android debug compilation. Hardware performance and actual deadline
-  accuracy are unmeasured. V10.3.8 is the most recently verified installation.
+- **Installed** — [V10.3.9 timing revision](V10_3_9.md) from `c63ab0e` passed
+  installation digest and runtime registration checks. Physical timing is unmeasured.
+  Establish an unloaded timing baseline first, then characterize loaded behavior
+  with linked observations before evaluating predictive recovery.
 - **Source** — `e983f73` preserves V10.3.7. `ac6622b` on `codex/v10.3.8-reliability`
   adds timed acquisition, separate stop reasons, persisted approved cap and late observations.
   [Release notes](../V10_3_8.md) describe the implemented controls. [START_HERE.txt](../START_HERE.txt)
@@ -36,6 +40,11 @@ is trustworthy evidence of each outcome. Integration with moving autonomous rout
   V11–V18 describe research questions, with some building blocks already present.
 
 ## Priority order
+
+The Core Hex remains the reported transfer configuration. Defer extensive tuning.
+Two V10.3.9 sample sets are now archived and await analysis. The planned direct-drive
+HD Hex is provisional. No powered replacement test implementation or use until
+mechanical confirmation. Existing feed commands and approvals cannot carry over.
 
 1. Before physical operation, review stop latency and observation retention against the code.
    A cap is checked in software. A blocked call can delay the actual zero command.

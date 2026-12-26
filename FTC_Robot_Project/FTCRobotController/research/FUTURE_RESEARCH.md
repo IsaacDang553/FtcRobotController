@@ -5,6 +5,10 @@
 Each item is a proposal. Compare with the simplest existing baseline on independent trials.
 A larger model needs lower held-out error or a demonstrated operational benefit.
 
+For an independent transfer velocity and displacement controller, follow the
+[hardware-specific design and approval gates](HARDWARE_CHARACTERIZATION.md).
+Do not pool Core Hex and prospective direct-drive HD Hex calibrations.
+
 | Phase | Candidate approach | Evidence needed |
 |---|---|---|
 | V11 loaded dynamics | Compare distance tables with constrained trajectories. Examine encoder displacement, RPM loss, exit delay and readiness recovery. | Independently observed exits, measured range, orientation, ball condition, validated speed scale, confidence intervals and held-out distances. |

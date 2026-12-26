@@ -1,5 +1,19 @@
 # Mathematical models and parameter provenance
 
+[V10.3.12](v10312/README.md) derives the observer transition, bin-conditioned
+measurement update, sensitivity design, trajectory objectives and finite-horizon
+recursion. Field coordinates, readiness proxy and success probabilities are
+hypothetical and separate from the operating controller.
+
+[V10.3.11 derivations](v10311/README.md) cover irregular-interval augmented estimation,
+observability, recursive excitation, coupling identifiability and discrete trajectory
+optimization. The shared-bus law is hypothetical. The deployed model remains unchanged.
+
+See the [offline derivations](offline/README.md) for exact discrete propagation,
+quadratic drag, session bootstrap, Kalman and recursive estimation, constrained
+prediction, directional drive models and jerk-limited motion. All fits remain local
+to the research environment.
+
 [Notebook](CURRENT_STATE.md) · [Numerical replay](EXPERIMENTAL_FINDINGS.md) · [Research agenda](FUTURE_RESEARCH.md)
 
 ## Effective-voltage model of unloaded speed

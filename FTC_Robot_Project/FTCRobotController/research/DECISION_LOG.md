@@ -1,5 +1,24 @@
 # Engineering decisions
 
+## 2026-12-13 • V10.3.12
+
+Keep the damped observer experimental. Its simulated tracking benefit does not
+establish reliable load attribution. Retain multiple coupling hypotheses. Select
+trajectory references according to the objective. The [shadow design](v10312/SHADOW.md)
+has no command authority and has not been integrated.
+
+## 2026-12-13 • V10.3.11 remains computational
+
+Keep the damped two-timescale observer as a simulation candidate. In [fresh simulated
+comparisons](v10311/results/confirm.csv) the advantage was concentrated in sustained loads.
+Retain physical PI. Do not infer a load event from the estimated offset alone.
+
+## 2026-12-13 • Keep offline policies isolated
+
+Retain V10.3.9. The [paired study](offline/README.md) shows modest improvement from
+bias correction at increased command variation. Prioritize estimator calibration and
+jitter replay. No change to controller parameters, limits or physical test status.
+
 [Notebook](CURRENT_STATE.md) · [Controller evidence](CONTROLLER_HISTORY.md)
 
 | Evidence or date | Decision and rationale | Revisit when |
@@ -51,6 +70,27 @@ watchdogs unchanged. Use a checked snapshot per module instead of reducing
 current measurement frequency. Prefer pacing over a constant delay, use measured
 write latency to schedule transfer OFF earlier, and distinguish session-only marks.
 Reassess after independent Hub measurements. No deployment authorized for this build.
+
+## Approved V10.3.9 installation, 2026-12-12
+
+Built the isolated Git export of `c63ab0e21ad82cac1cb2f5a34a097f0ccf0c83c5` offline.
+All 382 source export entries matched after building. The prior development build
+differed in generated build timestamps. The installed APK pulled over wireless ADB
+matched the isolated build SHA-256
+`34d292bdd9f878f9cce8623033f13625ee640943bfc070d2bda795e1bd6e2fb3`.
+The pre-install APK matched the previously verified V10.3.8 digest. Keep
+`%USERPROFILE%\Documents\FTC-Deployment-c63ab0e\rollback-V10.3.8.apk` and
+`history.bundle` for recovery. Hub log time 19:59:45.873 confirmed registration
+of HomeShotLab as V10.3.9 - Three Ball Timing. No remote OpMode activation.
+Physical validation is pending. No approval for further installations is implied.
+
+## Transfer hardware boundary, 2026-12-12
+
+Preserved the 414-entry pre-replacement collection under a [separate hardware
+record](HARDWARE_CHARACTERIZATION.md). Bare HD Hex direct drive is provisional.
+Reduced torque and coarser displacement feedback make time scaling unreliable.
+Defer intensive Core Hex tuning and any powered replacement implementation.
+Require builder confirmation, independent characterization and fresh approvals.
 
 For future entries include date, revision, evidence, alternatives, reason,
 tradeoff, validation level and explicit condition for reconsideration.

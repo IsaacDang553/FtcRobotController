@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FTC 10.3.12 / Offline laboratory</title>
+<style>body{background:#f2f5f4;color:#153549;font:16px system-ui;margin:4% auto;width:94%;max-width:1250px}h1{font-size:clamp(25px,4vw,42px);margin:10px 0}section,img{background:white;border-radius:16px;box-sizing:border-box;width:100%;margin:12px 0}section{padding:22px}select{font:inherit;padding:7px;margin:4px;border-radius:6px}table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%;white-space:nowrap}th,td{text-align:right;font-size:14px;padding:10px;border-bottom:1px solid #e3ebef}th{background:#184359;color:white;cursor:pointer}td:first-child,th:first-child{text-align:left}tr:hover{background:#e1f3eb}p{max-width:95ch;line-height:1.55}strong{color:#00786c}div{overflow:auto}header{font-weight:700;color:#00786c}</style>
+<header>FTC RESEARCH &nbsp; / &nbsp; V10.3.12 &nbsp; / &nbsp; OFFLINE ONLY</header>
+<h1>Tracking, motion and autonomous planning</h1>
+<p>Across 120 simulated cases the damped observer lowered mean tracking error by <strong>16.2%</strong> and voltage variation by <strong>8.2%</strong>. The archived measurements and synthetic challenges answer different questions. Read the <a href="README.md">research notes</a> before interpreting the scores.</p>
+<section><label>Study <select id="view"><option value="observers">Simulated disturbances</option><option value="release">Short-load diagnosis</option><option value="archive">Recorded spin-ups</option><option value="mechanisms">Recorded coupled motion</option><option value="design">Proposed information design</option><option value="plans">Simulated trajectories</option><option value="objectives">Frozen choices</option><option value="policies">Hypothetical routines</option><option value="examples">Example routes</option></select></label>
+<select aria-label="Load or delay group" id="mode"><option>all</option><option>regular</option><option>clustered</option><option>none</option><option>impulse</option><option>short</option><option>sustained</option><option>triangle</option><option>double</option></select>
+<p id="note"></p><div><table id="tbl"></table></div></section>
+<img src="results/overview.png" alt="Paired error intervals, simulated short load, duration versus endpoint uncertainty, and hypothetical parking outcomes">
+<script>
+const data=DATA_HERE;
+const $=s=>document.getElementById(s);
+const notes={observers:'RPM is tracking RMSE. TV is total voltage variation. Low and high columns are 95% intervals for differences from PI. Cost in microseconds.',release:'Post is first-second RMSE after release. Peak is the maximum signed deviation from 2250 RPM. Groups are exploratory.',archive:'One-step RPM prediction, nominal 95% coverage and desktop cost. Bins enables the quantized measurement update.',mechanisms:'One held-out file per model and fold. Yaw errors in degrees/s.',design:'Hypothetical normalized design only. Rank and conditioning describe five sensitivity columns.',plans:'Validation only. Endpoint and path errors in inches, heading in degrees. Front2 marks the duration and p90 endpoint frontier. Reserve is mean unused normalized duty.',objectives:'Objective-specific choices frozen using development cases before validation.',policies:'Hypothetical points and parking fractions. Scenarios reuse the same random draws. DP is dynamic programming.',examples:'Illustrative action sequences under assumed probabilities and durations. No robot instructions.'};
+let dir=1;
+function show(key){
+const v=$('view').value; $('mode').hidden=v!=='observers'; $('note').textContent=notes[v]+' Select a column to sort.';
+const rows=data[v].filter(r=>v!=='observers'||r.group===$('mode').value);
+if(key)rows.sort((a,b)=>dir*String(a[key]).localeCompare(String(b[key]),undefined,{numeric:true}));
+if(key&&rows.every(r=>Number.isFinite(+r[key])))rows.sort((a,b)=>dir*(+a[key]- +b[key]));
+const table=$('tbl'); table.replaceChildren(); const h=table.insertRow();
+for(const k of Object.keys(rows[0])){const th=document.createElement('th');th.textContent=k.replaceAll('_',' ');th.onclick=()=>{dir=-dir;show(k)};h.append(th)}
+for(const r of rows){const tr=table.insertRow();for(const s of Object.values(r))tr.insertCell().textContent=s!==''&&Number.isFinite(+s)?+Number(s).toFixed(4):s}
+}
+$('view').onchange=$('mode').onchange=()=>show();show()
+</script></html>

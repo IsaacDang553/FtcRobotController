@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FTC 10.3.11 / Offline research</title>
+<style>body{background:#eff4f5;color:#153549;font:16px system-ui;margin:4% auto;width:94%;max-width:1250px}h1{font-size:clamp(25px,4vw,42px);margin:10px 0}section,img{background:white;border-radius:16px;box-sizing:border-box;width:100%;margin:12px 0}section{padding:22px}select{font:inherit;padding:7px;margin:4px;border-radius:6px}table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%;white-space:nowrap}th,td{text-align:right;font-size:14px;padding:10px;border-bottom:1px solid #e3ebef}th{background:#184359;color:white;cursor:pointer}td:first-child,th:first-child{text-align:left}tr:hover{background:#e1f3eb}p{max-width:90ch;line-height:1.55}strong{color:#00786c}div{overflow:auto}</style>
+<header>FTC RESEARCH &nbsp; / &nbsp; V10.3.11 &nbsp; / &nbsp; OFFLINE ONLY</header>
+<h1>How much tracking accuracy costs</h1>
+<p>On 96 fresh simulated cases, the damped two-state disturbance estimate with PI reduced mean error by <strong>5.0%</strong> and voltage variation by <strong>12.3%</strong>. It beat PI in 53 cases. These tests do not establish physical performance.</p>
+<section><label>Comparison <select id="view"><option value="confirm">Fresh simulations</option><option value="scores">Screening</option><option value="replay">Recorded spin-ups</option><option value="coupled">Recorded coupled pulses</option><option value="routes">Simulated arcs</option></select></label>
+<select aria-label="Simulation scenario" id="mode"><option>all</option><option>fixed</option><option>jitter</option><option>delayed</option><option>nonlinear</option><option>continuous</option></select>
+<p id="note"></p><div><table id="tbl"></table></div></section>
+<img src="results/estimation.png" alt="Tracking, observer errors and confidence intervals"><img src="results/motion.png" alt="Coupled model errors and simulated routes">
+<script>
+const data=DATA_HERE;
+const $=s=>document.getElementById(s);
+const notes={confirm:'RMSE in RPM. Variation in volts. Intervals are differences from PI. Wins count lower RMSE.',scores:'Five-objective Pareto membership uses tracking, mean square voltage, variation, total disturbance error and median desktop time. Zero disturbance is the reference for methods without an estimate.',routes:'Duration in seconds, endpoint in inches, heading in degrees. Saturation is the fraction of requests above the simulated limit.',replay:'One-step RMSE in RPM. Coverage is the fraction inside nominal 95% intervals.',coupled:'Body-axis errors in inches/s and yaw-rate errors in degrees/s. Each row holds out a whole session.'};
+let dir=1;
+function show(key){
+const v=$('view').value; $('mode').hidden=v!=='scores'; $('note').textContent=notes[v]+' Select a heading to sort.';
+const rows=data[v].filter(r=>v!=='scores'||r.mode===$('mode').value);
+if(key)rows.sort((a,b)=>dir*a[key].localeCompare(b[key],undefined,{numeric:true})||0);
+if(key&&rows.every(r=>Number.isFinite(+r[key])))rows.sort((a,b)=>dir*(+a[key]- +b[key]));
+const table=$('tbl'); table.replaceChildren(); const h=table.insertRow();
+for(const k of Object.keys(rows[0])){const th=document.createElement('th');th.textContent=k.replaceAll('_',' ');th.onclick=()=>{dir=-dir;show(k)};h.append(th)}
+for(const r of rows){const tr=table.insertRow();for(const s of Object.values(r))tr.insertCell().textContent=Number.isFinite(+s)?+Number(s).toFixed(4):s}
+}
+$('view').onchange=$('mode').onchange=()=>show();show()
+</script></html>

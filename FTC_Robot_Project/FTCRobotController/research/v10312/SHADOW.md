@@ -1,0 +1,20 @@
+# Proposed shadow interface • design only
+
+[shadow.py](shadow.py) is a host-side reference. It accepts immutable samples of monotonic time in seconds, measured RPM and applied voltage for the preceding interval. It exposes only an optional diagnostic byte record. It has no hardware, controller, command, network, deployment or fault-reset handle. The offline policy simulations access numerical filter state separately. Only the diagnostic record would be available across a future observer boundary.
+
+## Data contract
+
+One stream per session. Initialize from the first measurement. Ignore invalid or nonincreasing timestamps. Close and discard the observer at session end. Never infer a missing first interval. The prototype assumes finite calibrated inputs. A future adapter must explicitly mark gaps and reset following discontinuities. Store session identifier, source revision, model parameters, units and timestamp origin once in a sidecar. Match on monotonic timestamp, with no additional sensor reads.
+
+Little-endian record format <Q7fI is 40 bytes. Fields are timestamp in µs, predicted RPM, raw innovation, approximate predictive SD, corrected RPM, slow offset, fast offset, posterior fast SD, then a fallback flag. The last two offsets are equivalent RPM. The 32-bit flag records rare normal-update fallback when bin probability is too small. It carries no health or control authority.
+
+At a 65 ms interval the payload is approximately 615 bytes/s, about 12.6 kB over 20.5 s. A proposed preallocated 1,024-record buffer would consume 40 KiB of payload. This excludes allocator overhead, headers and existing lab records. Drop and count excess records, never wait for storage. A later implementation could consume copies of already recorded rows after a session or use a separate bounded consumer. Start with post-session replay. Do not write from the control loop, block it, modify PI state, alter watchdog thresholds or use predictions for readiness or recovery. No Android integration has been written.
+
+## Future validation proposal
+
+1. Compare post-session replay with existing archived data and generated invalid, duplicate and missing timestamps. Verify decoder round trips, finite covariance and reproducible predictions. The current Python checks cover record size, rejected inputs, covariance and fallback operation. Desktop timing is in [archive.csv](results/archive.csv). It cannot establish Android cost.
+2. Only following separate approval, evaluate a diagnostic-only consumer alongside an otherwise unchanged baseline in team-supervised sessions. First compare ordinary timing logs with shadow disabled and enabled in balanced order. Log dropped records, CPU cost, p95/p99 loop duration, data age and fault events. Any new impairment prevents progression. Preserve all operating procedures and protections.
+3. Freeze estimation parameters before collecting independent session groups. Compare one-step innovation RMSE and interval coverage by session against raw persistence and the historical single-bias model. Separate unloaded observations from externally annotated events. Operator timestamps have uncertainty. Do not label every speed change as an external event. No inferred variable may initiate a command.
+4. For drivetrain characterization, [design.csv](results/design.csv) is a dimensionless sensitivity study. It is not a run sheet. Review feasibility and permitted conditions with builders before selecting any trials. Use blocked random ordering by battery state, matched signs and forward/sideways directions, repeated anchor sessions and independent pose truth with synchronized timestamps. Vary translation independently of turn, hold out a complete magnitude and direction combination, and compare residuals with the archived operating point. Record floor, tire condition and actual wheel readbacks. More combinations alone cannot separate sensor bias from slip without independent pose measurements.
+
+These are proposed validation criteria only. No physical session, integration or deployment is authorized by this document.

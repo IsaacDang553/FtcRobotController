@@ -1,0 +1,28 @@
+world,method,seed,route,reward,parked,attempts,elapsed
+nominal,direct,16000,start > park,4,1,0,8
+nominal,direct,16001,start > park,4,1,0,10
+nominal,direct,16002,start > park,4,1,0,8
+nominal,greedy,16000,start > C > B > park,10,1,2,17
+nominal,greedy,16001,start > C > B > park,10,1,2,17
+nominal,greedy,16002,start > C > A > park,10,1,2,18
+nominal,DP,16000,start > C > B > park,10,1,2,17
+nominal,DP,16001,start > C > B > park,10,1,2,17
+nominal,DP,16002,start > C > B > park,7,1,2,16
+lower_success,direct,16000,start > park,4,1,0,8
+lower_success,direct,16001,start > park,4,1,0,10
+lower_success,direct,16002,start > park,4,1,0,8
+lower_success,greedy,16000,start > C > B > park,10,1,2,17
+lower_success,greedy,16001,start > C > B > park,10,1,2,17
+lower_success,greedy,16002,start > C > A > park,7,1,2,18
+lower_success,DP,16000,start > C > B > park,10,1,2,17
+lower_success,DP,16001,start > C > B > park,10,1,2,17
+lower_success,DP,16002,start > C > B > park,7,1,2,16
+slower,direct,16000,start > park,4,1,0,10
+slower,direct,16001,start > park,4,1,0,13
+slower,direct,16002,start > park,4,1,0,10
+slower,greedy,16000,start > C > B > park,6,0,2,19
+slower,greedy,16001,start > C > park,7,1,1,16
+slower,greedy,16002,start > C > B > park,7,1,2,18
+slower,DP,16000,start > A > park,4,1,1,18
+slower,DP,16001,start > A > B > park,10,1,2,17
+slower,DP,16002,start > A > B > park,7,1,2,17

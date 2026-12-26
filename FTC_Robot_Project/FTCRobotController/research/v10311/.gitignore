@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+results/residuals.csv
+results/trials.csv
+results/paired.csv
+results/route_trials.csv
+results/*.txt

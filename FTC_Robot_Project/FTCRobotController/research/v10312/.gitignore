@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+results/*.txt
+results/runs.csv
+results/arcs.csv
+results/telemetry.csv
+results/residuals.csv

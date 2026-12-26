@@ -1,0 +1,15 @@
+{
+  "budget_s": 18,
+  "ready_band_rpm": 50,
+  "dwell_s": 0.25,
+  "park_reward": 4,
+  "action_s": 1,
+  "action_reward": 3,
+  "start": [0,0,0],
+  "park": [38,12,0],
+  "sites": {
+    "A": {"pose":[10,4,10],"p":0.72},
+    "B": {"pose":[23,7,18],"p":0.58},
+    "C": {"pose":[18,20,35],"p":0.83}
+  }
+}

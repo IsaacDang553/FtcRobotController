@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FTC offline comparison</title>
+<style>body{background:#f0f4f5;color:#163350;margin:5%;font:16px system-ui}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:20px}section{background:white;padding:24px;border-radius:12px}div{display:grid;grid-template-columns:143px 1fr 70px;align-items:center;margin:18px 0;font-size:14px}b{text-align:right;font-variant-numeric:tabular-nums}i{display:block;background:#14766e;height:14px}div:first-of-type i{background:#b85329}h2{font-size:18px}p{line-height:1.6;max-width:85ch}</style>
+<header>FTC &nbsp; / &nbsp; OFFLINE RESEARCH &nbsp; / &nbsp; 31552803</header><h1>Model and controller comparisons</h1>
+<p>Lower is better in each panel. Orange marks the first reference. Each panel has its own scale.</p><main>
+<section><h2>Held-out spin-up / RPM</h2><div><span>Historical</span><i style="width:100%"></i><b>115.544</b></div>
+<div><span>Retrospective</span><i style="width:90.7931177733158%"></i><b>104.906</b></div>
+<div><span>Local</span><i style="width:42.035068891504544%"></i><b>48.569</b></div>
+<div><span>Quadratic drag</span><i style="width:40.8978397839784%"></i><b>47.255</b></div>
+<div><span>Zero intercept</span><i style="width:54.029633732604026%"></i><b>62.428</b></div></section>
+<section><h2>Simulated tracking / RPM</h2><div><span>PI</span><i style="width:90.86862851866758%"></i><b>38.382</b></div>
+<div><span>PI + KF</span><i style="width:97.87400269892754%"></i><b>41.341</b></div>
+<div><span>PI + disturbance</span><i style="width:84.55929354388125%"></i><b>35.717</b></div>
+<div><span>PI + RLS</span><i style="width:84.69423992045267%"></i><b>35.774</b></div>
+<div><span>MPC</span><i style="width:100%"></i><b>42.239</b></div></section>
+<section><h2>Breakaway proxy / duty</h2><div><span>Global</span><i style="width:100%"></i><b>0.03403</b></div>
+<div><span>Harmonic</span><i style="width:65.94181604466648%"></i><b>0.02244</b></div>
+<div><span>Harmonic + V</span><i style="width:47.164266823391124%"></i><b>0.01605</b></div>
+<div><span>Octant</span><i style="width:68.52776961504554%"></i><b>0.02332</b></div></section>
+<section><h2>Desktop median / microseconds</h2><div><span>PI</span><i style="width:2.2271714922048997%"></i><b>1</b></div>
+<div><span>PI + KF</span><i style="width:22.93986636971047%"></i><b>10.3</b></div>
+<div><span>PI + disturbance</span><i style="width:26.50334075723831%"></i><b>11.9</b></div>
+<div><span>PI + RLS</span><i style="width:24.94432071269488%"></i><b>11.2</b></div>
+<div><span>MPC</span><i style="width:100%"></i><b>44.9</b></div></section>
+</main><p>Spin-up uses two withheld V10.3.9 sessions before the transfer row. Tracking averages RMSE from 7 seconds across 144 shared simulations per policy. Breakaway uses 59 leave-one-session-out predictions. Runtime covers Python control computation only.</p>
+<p>PI with disturbance estimation lowered mean simulated error by 6.9% but raised voltage variation by 25%. The near tie with RLS and small holdout limit the case for changing control.</p></html>

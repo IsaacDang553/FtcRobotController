@@ -1,5 +1,20 @@
 # Experimental findings | frozen recovery
 
+[V10.3.12](v10312/README.md) found that a quantization-aware update increased
+one-step prediction error on both archived spin-ups. Smooth and rolling friction
+gave similar yaw errors across four archived pulses. The observer, trajectory
+and graph-policy comparisons are synthetic. No new physical data were collected.
+
+[V10.3.11](v10311/README.md) found a rank-one turn design across four coupled pulses.
+The rolling model reduced yaw-rate RMSE from 21.51 to 5.69 degrees/s at one combination
+of magnitudes. The split observer predicted the two held-out spin-ups less accurately
+than the single-bias filter. Its tracking improvements were observed in simulation only.
+
+The [2026-12-13 reanalysis](offline/README.md) reproduces 48.569 RPM on two
+withheld V10.3.9 sessions before the command row and 48.277 RPM through that row
+after refitting. Older identification trials favor the historical model.
+The controller comparisons are simulated. No new measurements were collected.
+
 [Notebook](CURRENT_STATE.md) · [Model definitions](MATHEMATICAL_MODELS.md)
 
 For the later 404-entry snapshot, see [V10.3.8 latency and observed outcomes](V10_3_9.md)
