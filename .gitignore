@@ -46,3 +46,4 @@ tools/lab-sync/Dashboard.html
 **/new_validation/*results.txt
 **/FlywheelLab-*.csv
 **/RobotLab-*.csv
+/.ftc-local/

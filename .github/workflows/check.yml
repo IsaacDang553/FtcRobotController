@@ -1,0 +1,43 @@
+name: Offline checks and Android build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-34" "build-tools;35.0.0"
+      - run: python -m pip install -r tools/requirements.txt
+      - run: python -B tools/docs.py
+      - run: python -B tools/check.py
+      - run: python -B tools/test_tools.py
+      - run: .\gradlew.bat :TeamCode:assembleDebug
+        working-directory: FTC_Robot_Project/FTCRobotController
+      - name: Check debug artifact
+        shell: pwsh
+        run: |
+          $apk = 'FTC_Robot_Project/FTCRobotController/TeamCode/build/outputs/apk/debug/TeamCode-debug.apk'
+          & "$env:ANDROID_HOME/build-tools/35.0.0/apksigner.bat" verify $apk
+          if ($LASTEXITCODE) { exit 1 }
+          (Get-FileHash $apk).Hash | Set-Content "$apk.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: development-debug-${{ github.sha }}
+          path: FTC_Robot_Project/FTCRobotController/TeamCode/build/outputs/apk/debug/TeamCode-debug.apk*
+          if-no-files-found: error
+          retention-days: 7
