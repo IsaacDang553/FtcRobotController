@@ -8,7 +8,7 @@ public final class HomeShotSequence {
     private int started, completed, exits, misses;
     private State state=State.WAIT_READY;
     private String reason="Waiting for readiness";
-    private boolean band, ready, releaseRequired, finalRecovery;
+    private boolean qualified,band, ready, releaseRequired, finalRecovery;
     public HomeShotSequence(double ms,double deadline,double tolerance,int count,boolean manual){
         if(!Double.isFinite(ms)||ms<50||ms>3000||!Double.isFinite(deadline)||deadline<=0||deadline>20.5||!Double.isFinite(tolerance)||tolerance<30||tolerance>60||count!=3||!manual)throw new IllegalArgumentException("Invalid calibration parameters");
         pulse=ms/1000;this.deadline=deadline;this.tolerance=tolerance;
@@ -22,6 +22,7 @@ public final class HomeShotSequence {
     public double step(double t,double raw,double filtered,boolean safe,boolean staged,boolean freshA,boolean aHeld){
         if(terminal())return 0;
         if(!safe||!Double.isFinite(t)||t<0||t>=deadline||(!Double.isNaN(last)&&(t<=last||t-last>.25))||!Double.isFinite(raw)||!Double.isFinite(filtered)){abort("Stop, deadline, or invalid sample");return 0;}
+        qualified=false;
         last=t;band=Math.abs(raw-2250)<=100&&Math.abs(filtered-2250)<=tolerance;
         if(!aHeld)releaseRequired=false;
         if(state==State.FEED){
@@ -32,6 +33,7 @@ public final class HomeShotSequence {
         }
         if(band){if(Double.isNaN(steady))steady=t;}else steady=Double.NaN;
         ready=band&&t-steady>=.5;
+        qualified=ready;
         if(!ready){reason=finalRecovery?"Three exits marked; final recovery":"Waiting for sustained RPM";return 0;}
         if(finalRecovery){state=State.COMPLETE;reason="Three observed exits and final readiness complete";return 0;}
         if(!staged){reason="Waiting for staged ball";return 0;}
@@ -45,6 +47,8 @@ public final class HomeShotSequence {
         completed++;steady=Double.NaN;ready=false;state=State.RECOVER;releaseRequired=held;
         reason=finalRecovery?"Three exits marked; final recovery":held?"Cap reached; release A":"A released; recovering";
     }
+    // Preserve a readiness transition even when held A immediately starts the next feed.
+    boolean qualifiedThisSample(){return qualified;}
     public boolean feeding(){return state==State.FEED;}
     public void acknowledgeOn(double t){if(state!=State.FEED||Double.isFinite(appliedAt)||!Double.isFinite(t)||t<last||t>=deadline)throw new IllegalStateException("Invalid command timestamp");appliedAt=t;}
     public double secondsToFeedEnd(double t){return state==State.FEED&&Double.isFinite(appliedAt)?Math.max(0,appliedAt+pulse-t):Double.POSITIVE_INFINITY;}

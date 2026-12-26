@@ -10,7 +10,7 @@ import org.firstinspires.ftc.teamcode.advanced.HomeWatch;
 import java.io.*;
 import java.util.Locale;
 
-@TeleOp(name="V10.3.8 - Three Ball Reliability",group="Diagnostics")
+@TeleOp(name="V10.3.9 - Three Ball Timing",group="Diagnostics")
 public final class HomeShotLab extends LinearOpMode {
     private static final String KEY="approvedCapMs";
     private int cap,distance,attempts,approved;
@@ -44,8 +44,9 @@ public final class HomeShotLab extends LinearOpMode {
                 }
                 if(pending!=null&&pending.acknowledged>0&&!gamepad1.back&&!RB&&X!=B&&exits<3&&(X&&!x||B&&!b)){
                     if(X)exits++;else misses++;
-                    if(!save("Home1038-Mark-","sample_ref,epoch_ms,observed_exits,no_exit_marks,event",
-                            pending.sampleFile+","+System.currentTimeMillis()+","+exits+","+misses+","+(X?"OBS_EXIT":"OBS_NO_EXIT"))){
+                    if(!save("Home1039-Mark-","sample_ref,epoch_ms,observed_exits,no_exit_marks,event,association,pulse,acknowledged",
+                            pending.sampleFile+","+System.currentTimeMillis()+","+exits+","+misses+","+(X?"OBS_EXIT":"OBS_NO_EXIT")+
+                            ",SESSION_ONLY,,"+pending.acknowledged)){
                         locked=true;result+=" | Mark log failed";
                     }
                 }
@@ -65,7 +66,7 @@ public final class HomeShotLab extends LinearOpMode {
                     if(RB&&!rb&&ready&&canStart){
                         attempts++;
                         if(!finishObservation()||(approved!=cap&&!prefs.edit().putInt(KEY,cap).commit())
-                            ||!save("Home1038-Start-",
+                            ||!save("Home1039-Start-",
                             "attempt,pulse_cap_ms,distance_in,battery_v,accepted,status,epoch_ms,cooldown_s,cooldown_confirmed",
                             attempts+","+cap+","+distance+","+v+",true,RB approved,"+System.currentTimeMillis()+","+(now()-stopped)+",true")){
                             locked=true;result+=" | Storage failure. STOP.";
@@ -106,7 +107,7 @@ public final class HomeShotLab extends LinearOpMode {
         if(pending==null)return true;
         HomeShotRoutine.Result s=pending;
         boolean marked=exits+misses>0;
-        boolean ok=save("Cal1038-Observation-",
+        boolean ok=save("Cal1039-Observation-",
             "sample_file,stage,pulse_setting_ms,manual,distance_in,started,completed,controller_ok,last_command_ms,observed_exits,observed_hits,issue,operator_confirmed,status,no_exit_marks,outcome,shutdown,powered_s,cooldown_s,battery_v,flywheel_a,transfer_a,acknowledged,epoch_ms",
             s.sampleFile+",1,"+usedCap+",true,"+usedDistance+","+s.started+","+s.completed+","+!s.end.fault()+","+s.lastPulseMs+","+
             (marked?exits:-1)+",-1,"+s.end.fault()+","+marked+","+s.status.replace(',',';').replace('\n',' ')+","+misses+","+

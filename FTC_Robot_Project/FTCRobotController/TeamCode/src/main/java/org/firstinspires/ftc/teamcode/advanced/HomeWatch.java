@@ -3,7 +3,7 @@ package org.firstinspires.ftc.teamcode.advanced;
 /** Pure checks shared by the live loop and deterministic timing simulations. */
 public final class HomeWatch {
     private HomeWatch() {}
-    public static final String VERSION="V10.3.8";
+    public static final String VERSION="V10.3.9";
     public static final double SESSION=20.5, LOOP=.250, AGE=.100;
     public enum End { COMPLETE, TIME_LIMIT, OPERATOR, SETUP_WAIT, TIMING_FAULT,
         ELECTRICAL_FAULT, MOTOR_FAULT, IO_FAULT, CONFIG_FAULT, CLEANUP_FAULT;
