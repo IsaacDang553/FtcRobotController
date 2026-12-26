@@ -1,0 +1,61 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>FTC • Run explorer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101a25;color:#edf4ff;font:15px/1.5 Segoe UI,Arial}main{max-width:1260px;margin:auto;padding:25px}header,section,.row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}h1,h2,p{margin:5px 0}h2{font-size:17px}small,#meta,summary{color:#aec2d8}b,a{color:#63e1ce}input,select,article,details,#log{background:#182738;border:1px solid #32465b;color:inherit;border-radius:9px;padding:12px;min-width:0}input,select{font:inherit}select{flex:1;max-width:100%}section{margin:18px 0}article{flex:1 1 215px;overflow-wrap:anywhere}article strong{display:block;font-size:23px}#plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px}svg{width:100%;display:block}text{font:12px Segoe UI;fill:#bbcede}#log,pre{max-height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}.fault{color:#ffac88}#log div{padding:4px;border-bottom:1px solid #32465b}details{margin-top:15px}summary{cursor:pointer}#meta{overflow-wrap:anywhere}
+</style><main>
+<header><div><b>FTC &nbsp; / &nbsp; EXPERIMENTS</b><h1>Run explorer</h1></div><span id=count></span></header>
+<div class=row><input id=q placeholder="Filter by file or version" aria-label="Filter by file or version"><select id=pick aria-label="Experiment"></select></div>
+<p id=meta></p><div id=body><section id=cards></section><div id=plots></div>
+<h2>Event & status changes</h2><small>Orange marks possible faults from recorded text or operator flags. Times are seconds when available.</small><div id=log></div>
+<details><summary>First record, linked observations and SHA-256</summary><pre id=record></pre></details>
+</div></main>
+<script>
+const runs=__RUNS__, $=id=>document.getElementById(id), pick=$('pick'), colors=['#57dac5','#ffbf73','#a9aaff'];
+function add(parent,tag,txt){let el=document.createElement(tag);el.textContent=txt;parent.append(el);return el}
+function range(a){return a.reduce(([l,h],v)=>[Math.min(l,v),Math.max(h,v)],[Infinity,-Infinity])}
+function plot(r,title,labels,idx){
+ let pts=r.points, timed=pts.some(p=>p[0]!=null), x=(p,i)=>timed?p[0]:i+1;
+ let values=pts.flatMap(p=>idx.map(j=>p[j])).filter(Number.isFinite);
+ if(!values.length)return;
+ let [lo,hi]=range(values),[a,b]=range(pts.map(x).filter(Number.isFinite));
+ let box=add($('plots'),'article','');add(box,'h2',title);
+ let X=t=>55+413*(t-a)/(b-a||1),Y=v=>hi==lo?82:146-128*(v-lo)/(hi-lo);
+ let s='<svg viewBox="0 0 490 182" role="img" aria-label="'+title+'">';
+ for(let v of new Set([lo,(lo+hi)/2,hi]))s+='<path stroke="#35485a" d="M55 '+Y(v)+'H470"/><text x="1" y="'+(Y(v)+4)+'">'+Number(v.toFixed(3))+'</text>';
+ for(let t of new Set([a,(a+b)/2,b]))s+='<text text-anchor="middle" x="'+X(t)+'" y="171">'+Number(t.toFixed(2))+'</text>';
+ idx.forEach((j,k)=>{
+ let d='',pen=false,first;
+ pts.forEach((p,i)=>{let v=p[j],t=x(p,i);if(v==null||t==null){pen=false;return}
+ let xy=X(t).toFixed(2)+' '+Y(v).toFixed(2);if(!first)first=xy.split(' ');d+=(pen?'L':'M')+xy;pen=true});
+ if(!d)return;
+ add(box,'span','● '+labels[k]+'   ').style.color=colors[k];
+ s+='<path fill="none" stroke="'+colors[k]+'" stroke-width="1.7" d="'+d+'"/><circle fill="'+colors[k]+'" cx="'+first[0]+'" cy="'+first[1]+'" r="2.6"/>'
+ });
+ box.insertAdjacentHTML('beforeend',s+'</svg>');add(box,'small',timed?'Elapsed time (s)':'Record number')
+}
+function show(){
+ let r=runs[pick.value];$('body').hidden=!r;
+ if(!r){$('meta').textContent='No matches';return}
+ $('meta').textContent=r.version+' · '+r.source+'  /  File modified '+r.modified_utc+'  /  '+r.rows+' records  /  '+r.device;
+ for(let id of ['cards','plots','log'])$(id).replaceChildren();
+ function card(t,v){let el=add($('cards'),'article',t);add(el,'strong',v)}
+ let rpm=r.points.map(p=>p[1]).filter(Number.isFinite), volts=r.points.map(p=>p[4]).filter(Number.isFinite);
+ let obs=r.obs.length===1?r.obs[0]:r.info, exits=r.points.map(p=>p[9]).filter(Number.isFinite);
+ card('Peak actual RPM',rpm.length?range(rpm)[1].toFixed(0):'—');
+ card('Minimum battery',volts.length?range(volts)[0].toFixed(2)+' V':'—');
+ card('Observed exits',r.obs.length>1?'See observations':obs.operator_confirmed==='false'?'Unconfirmed':obs.observed_exits!=null&&obs.operator_confirmed==='true'&&Number(obs.observed_exits)>=0?obs.observed_exits:exits.length?exits.at(-1)+' logged':'—');
+ card('Flagged event lines',r.events.filter(e=>e[2]).length);
+ plot(r,'Wheel speed · RPM',['Actual','Filtered','Target'],[1,2,3]);
+ plot(r,'Battery · V',['Voltage'],[4]);plot(r,'Motor commands · fraction',['Flywheel duty','Transfer power'],[5,8]);
+ plot(r,'Motor current · A',['Flywheel','Transfer'],[6,7]);plot(r,'Exit counter',['Recorded count'],[9]);
+ if(!$('plots').children.length)add($('plots'),'p','No supported series. See the first record below.');
+ for(let [t,m,f] of r.events)add($('log'),'div',(t==null?'':t.toFixed(3)+' s   ')+m).className=f?'fault':'';
+ if(!r.events.length)$('log').textContent='No event or status text recorded.';
+ $('record').textContent=JSON.stringify({file:r.path,sha256:r.sha256,first:r.info,observations:r.obs,parseError:r.parse_error},null,2)
+}
+function list(){
+ pick.replaceChildren();runs.forEach((r,i)=>{if((r.name+' '+r.version).toLowerCase().includes($('q').value.toLowerCase()))pick.add(new Option(r.name+'  ·  '+r.modified_utc+'  ·  '+r.sha256.slice(0,7),i))});
+ $('count').textContent=pick.length+' / '+runs.length+' CSV files';show()
+}
+$('q').oninput=list;pick.onchange=show;list();
+let start=runs.findIndex(r=>r.points.some(p=>p[2]!=null&&p[8]!=null));if(start>=0){pick.value=start;show()}
+</script></html>
