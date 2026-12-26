@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "hardware": {
+    "CoreHex-1039": {
+      "transfer": "transfer-core-01 / REV-41-1300, 72:1 nominal, 288 counts/output rev, 125 RPM nominal",
+      "flywheel": "flywheel-hd-01 / REV-41-1291, 28 counts/motor rev, provisional 1:1, two approximately 4 in wheels",
+      "status": "historical context only, confirm installed hardware before use",
+      "calibration": "CoreHex-1039"
+    },
+    "transfer-hd-direct-candidate": {
+      "transfer": "REV-41-1291 provisional direct 1:1, 28 counts/motor rev, 6000 RPM nominal",
+      "status": "unconfirmed and blocked",
+      "calibration": null
+    }
+  },
+  "models": {
+    "local-10312": {
+      "hardware": "CoreHex-1039",
+      "equation": "r_next = exp(-dt/tau)*r + (1-exp(-dt/tau))*K*max(0,prior_duty*volts-V0)",
+      "K_rpm_per_v": 558.4058574130912, "V0_v": 2.0128638921054613, "tau_s": 2.584878249766844,
+      "parameter_bootstrap_95": {"K":[549.2,566.7],"V0":[1.914,2.095],"tau":[2.528,2.637]},
+      "fit": "7 qualifying Cal1037/1038 sessions, pre-transfer exclusive <=8s, offline/spin.py at 7e04838",
+      "validation": "2 Cal1039 sessions withheld from original fit, pooled 48.569 RPM including initial samples",
+      "limitations": "effective local voltage model, no load dynamics, no automatic calibration, unqualified for transfer changes"
+    },
+    "roll-10311": {
+      "hardware": "CoreHex-1039",
+      "equation": "v(t)=sign(u)*g*max(0,abs(u)-b)*(1-exp(-max(0,t-delay)/tau))",
+      "coefficients": "g, b, tau s, delay s from offline/results/drive_models.csv. Forward input uses mean active volts/13. Turn threshold set to zero for coupled pulses only.",
+      "forward":[74.43514012439219,0.09856108618157529,0.10801075463629084,0.09427275559022616],
+      "left":[66.2647927498347,0.11463715531806609,0.1025428183476017,0.09337522963917837],
+      "cw":[271.3947387588471,0.08170817259233357,0.03200198469459053,0.08938329014677257],
+      "ccw":[288.64460495516744,0.08533286305372574,0.03608036355608618,0.08433795409035058],
+      "fit": "30 historical translation and 24 rotation pulses via offline/drive.py and v10311/coupled.py",
+      "validation": "4 coupled sessions, historical yaw RMSE 5.69 deg/s. Fold uncertainty in v10311/results/coupled.csv",
+      "limitations": "single coupled command magnitude, no independent ground truth. Reverse and diagonal pulses excluded."
+    }
+  }
+}

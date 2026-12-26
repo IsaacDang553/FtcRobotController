@@ -1,0 +1,128 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FTC virtual laboratory</title>
+<style>
+body{font:16px system-ui;margin:34px auto;width:94%;max-width:1260px;background:#f0f4f5;color:#14314b}header{color:#00746a;font-weight:700;letter-spacing:1px;font-size:.86rem}h1{font-size:clamp(26px,4vw,42px);margin:5px 0}p{line-height:1.5;max-width:92ch}main{display:grid;grid-template-columns:2fr minmax(260px,1fr);gap:15px}section,aside{padding:20px;background:white;border-radius:18px;min-width:0}select,input,button,textarea{padding:8px;border:1px solid #b6c5cd;border-radius:7px;font:inherit;max-width:100%;box-sizing:border-box}button{background:#0c5361;color:white;cursor:pointer}textarea{width:100%;font:14px monospace}input[type=range]{width:100%;accent-color:#00746a}svg{width:100%;display:block;margin:14px 0;background:#132e45;border-radius:10px}b{color:#006d62}h2{font-size:1.2rem}#state,#summary{font-variant-numeric:tabular-nums}#risk{color:#9c401f}small{display:block;line-height:1.5;margin:7px 0}table{width:100%;white-space:nowrap;text-align:right;border-collapse:collapse}td,th{border-bottom:1px solid #dfebea;padding:10px}th:first-child,td:first-child{text-align:left}th{background:#194156;color:white}#wrap{overflow:auto}aside p{font-size:.94rem}#stats{margin-top:16px}@media(max-width:880px){main{display:block}aside{margin-top:14px}}
+</style>
+<header>FTC RESEARCH &nbsp; / &nbsp; SIMULATION ONLY</header>
+<h1>Virtual autonomous laboratory</h1>
+<p>Replay simulated paths or onboard measurements. Preview a local Blocks sequence without connecting to any robot. The field, footprint and scoring rules are illustrative.</p>
+<main><section>
+<label>Trace <select id="clip"></select></label>
+<svg id="field" viewBox="0 0 620 480" role="img" aria-label="Field preview with reference, robot and obstacles"></svg>
+<input id="scrub" type="range" min="0" value="0" step=".01" aria-label="Elapsed seconds">
+<button id="play">Play</button> <button id="reset">Reset</button>
+<select aria-label="Playback speed" id="rate"><option value="1">1×</option><option value=".5">0.5×</option><option value="2">2×</option></select>
+<span id="state"></span>
+<p id="summary"></p><b id="risk" role="status"></b>
+<small>+X right, +Y up, counterclockwise heading. White line is the full trace. Green marks progress. Dashed gold on synthetic arcs is the reference. Field geometry is hidden for measured and simulated traces.</small>
+</section><aside>
+<h2>Preview Blocks steps</h2>
+<p>Paste the joined output of odometry sequence steps. The start pose is from the example field.</p>
+<textarea rows="4" id="steps" aria-label="Blocks sequence"></textarea>
+<button id="preview">Preview sequence</button>
+<p id="error" role="status"></p>
+<small>M,distance in inches,direction in degrees,power;<br>T,relative degrees,power;</small>
+<p>Motion uses the current heading. Positive direction turns left. The preview preserves intended endpoints. Duration, acceleration and power response are approximate. It does not blend turns or emulate SDK faults.</p>
+<h2>Interpret the traces</h2>
+<p>Field routes use expected geometry and median virtual spin-up. A waypoint pause represents a hypothetical scoring opportunity. Open-loop playback can show a path that the robust policy skips to leave parking time.</p>
+<p>Historical poses come from onboard odometry, with no independent position reference. Synthetic arc RPM and bus voltage come from a coupled numerical model.</p>
+</aside></main>
+<section id="stats"><h2>Planning under uncertainty</h2><p>500 common scenarios per alternative. Parking requires the budget, an endpoint within 2 in and no simulated contact. Reserve can bypass a site. Site probabilities, footprint and time assumptions are hypothetical.</p><div id="wrap"><table id="rows"></table></div><small>These values are predictions for the configured field only. No physical clearance can be inferred. See <a href="README.md">model assumptions and validation</a>.</small></section>
+<script>
+const lab=DATA_HERE;
+const get=id=>document.getElementById(id), scene=lab.scene,cfg=lab.cfg;
+const rad=x=>Math.PI*x/180,limit=(x,a,b)=>Math.min(b,Math.max(a,x));
+function blocks(text,origin){
+ let [x,y,h]=origin,t=0,result=[[0,x,y,h,0]];
+ const parts=text.trim().replace(/;$/,'').split(';');
+ if(parts.length>100)throw Error('Preview accepts at most 100 steps.');
+ for(const token of parts){
+  const [kind,...raw]=token.split(','), turn=kind==='T', nums=raw.map(Number), p=nums.at(-1);
+  if((!turn&&kind!=='M')||nums.length!==(turn?2:3)||raw.some(v=>!v.trim())||!nums.every(Number.isFinite))throw Error('Use M,distance,direction,power; or T,degrees,power;');
+  let n=nums[0];
+  if(p<0||p>1||(n!==0&&p===0)||(turn?Math.abs(n)>360:n<0))throw Error('Check distance, angle and power.');
+  if(n===0)continue;
+  const a=turn?0:rad(h+(nums[1]%360)),dx=turn?0:n*Math.cos(a),dy=turn?0:n*Math.sin(a),dh=turn?n:0;
+  const dt=Math.max(.25,1.875*Math.abs(n)/((turn?40:10)*Math.min(1,p/.32)));
+  if(t+dt>600)throw Error('Preview is limited to 600 virtual seconds.');
+  for(let k=1;k<=40;k++){const s=k/40,u=s**3*(10-15*s+6*s*s);result.push([t+s*dt,x+dx*u,y+dy*u,h+dh*u,0]);}
+  x+=dx;y+=dy;h+=dh;t+=dt;
+ }
+ if(result.length===1)throw Error('No nonzero steps to preview.');
+ return result;
+}
+function hit(a,b){
+ const r=scene.radius,box=scene.bounds;
+ for(let i=0;i<2;i++)if(Math.min(a[i+1],b[i+1])<=box[i]+r||Math.max(a[i+1],b[i+1])>=box[i+2]-r)return true;
+ return scene.obstacles.some(rect=>{
+  let low=0,high=1;
+  for(let i=0;i<2;i++){
+   const p=a[i+1],v=b[i+1]-p,x=rect[i]-r,y=rect[i+2]+r;
+   if(Math.abs(v)<1e-12){if(p<x||p>y)return false;}
+   else{let u=(x-p)/v,w=(y-p)/v;low=Math.max(low,Math.min(u,w));high=Math.min(high,Math.max(u,w));}
+  }
+  return high>=low;
+ });
+}
+const pick=get('clip'),slider=get('scrub');
+let path=[],kind='',end=0,playing=false,last=0,frame=0;
+const [xmin,ymin,xmax,ymax]=scene.bounds, W=xmax-xmin,H=ymax-ymin, Y=y=>ymax-y;
+const xy=(r,i=1)=>(r[i]-xmin)+','+Y(r[i+1]);
+const poly=(rows,color,dash='',idx=1)=>'<polyline points="'+rows.map(s=>xy(s,idx)).join(' ')+'" stroke="'+color+'" stroke-width=".19" stroke-dasharray="'+dash+'" fill="none"/>';
+get('field').setAttribute('viewBox','0 0 '+W+' '+H);
+function timed(t){
+ let i=path.findIndex(p=>p[0]>=t); if(i<0)i=path.length-1;
+ const b=path[i],a=path[Math.max(0,i-1)],s=limit((t-a[0])/Math.max(1e-8,b[0]-a[0]),0,1);
+ let z=a.map((v,j)=>v+(b[j]-v)*s);
+ z[3]=a[3]+(((b[3]-a[3])%360+540)%360-180)*s;
+ return [z,i];
+}
+function render(){
+ const t=Number(slider.value), [z,i]=timed(t),ref=kind==='Reference only',X=z[1]-xmin,B=Y(z[2]);
+ let content='';
+ for(let x=0;x<W;x+=6)content+='<path d="M'+x+' 0V'+H+'" stroke="#28485f" stroke-width=".1"/>';
+ for(let y=0;y<H;y+=6)content+='<path d="M0 '+y+'H'+W+'" stroke="#28485f" stroke-width=".1"/>';
+ if(ref){
+  for(const [x,y,x2,y2] of scene.obstacles)content+='<rect x="'+(x-xmin)+'" y="'+Y(y2)+'" width="'+(x2-x)+'" height="'+(y2-y)+'" fill="#c0624c"/>';
+  const marks=[['Start',cfg.start],['Park',cfg.park],...Object.values(cfg.sites).map((q,j)=>['Site '+(j+1),q.pose])];
+  for(const [label,[x,y]] of marks)content+='<circle cx="'+(x-xmin)+'" cy="'+Y(y)+'" r=".52" fill="#efb34d"/><text x="'+(x-xmin)+'" y="'+(Y(y)-1.3)+'" font-size="1.25" text-anchor="middle" fill="#ffe7b8">'+label+'</text>';
+ }
+ if(z.length===9)content+=poly(path,'#efd088','.5 .4',7);
+ content+=poly(path,'#deebee')+poly(path.slice(0,i).concat([z]),'#52e4be');
+ content+='<g transform="translate('+X+' '+B+') rotate('+(-z[3])+')"><circle r="'+(ref?scene.radius:1.2)+'" stroke="#64e6ca" stroke-width=".18" fill="#60c6ae44"/><path d="M1.55 0L-.8 -.72L-.45 0L-.8 .72Z" fill="white"/></g>';
+ get('field').innerHTML=content;
+ get('state').textContent=' '+t.toFixed(2)+' / '+end.toFixed(2)+' s';
+ get('summary').textContent=kind+'  •  X '+z[1].toFixed(2)+' in  •  Y '+z[2].toFixed(2)+' in  •  '+z[3].toFixed(1)+'°'+(ref?'  •  '+(cfg.budget_s-t).toFixed(1)+' s remaining  •  '+(t<lab.ready?'spin-up proxy':'readiness proxy reached'):'')+(z.length===9?'  •  '+z[5].toFixed(1)+' RPM  •  '+z[6].toFixed(2)+' V':'');
+}
+function stop(){playing=false;get('play').textContent='Play';cancelAnimationFrame(frame);}
+function loadClip(){
+ stop();const item=lab.clips[Number(pick.value)];
+ path=item[2];kind=item[1];end=path.at(-1)[0];slider.max=end;slider.min=path[0][0];slider.value=path[0][0];
+ const risk=kind==='Reference only'&&path.some((p,i)=>hit(p,path[Math.max(0,i-1)]));
+ get('risk').textContent=(risk?'Potential collision or out-of-bounds path. ':'')+(kind==='Reference only'&&end>cfg.budget_s?'Beyond the time budget.':'');
+ render();
+}
+function tick(now){
+ if(!playing)return;
+ slider.value=Math.min(end,Number(slider.value)+(now-last)*Number(get('rate').value)/1000);
+ last=now;render();if(Number(slider.value)>=end-.005)stop();else frame=requestAnimationFrame(tick);
+}
+for(const [j,item] of lab.clips.entries())pick.add(new Option(item[0],j));
+get('steps').value=scene.sequence;
+pick.onchange=loadClip;slider.oninput=render;get('reset').onclick=loadClip;
+get('play').onclick=()=>{if(playing){stop();return;}if(Number(slider.value)>=end-.005)slider.value=slider.min;playing=true;last=performance.now();get('play').textContent='Pause';frame=requestAnimationFrame(tick)};
+const original=lab.clips.length;
+get('preview').onclick=()=>{
+ try{
+ const path=blocks(get('steps').value,cfg.start);
+ if(lab.clips.length===original)pick.add(new Option('My sequence',original));
+ lab.clips[original]=['My sequence','Reference only',path];pick.value=String(original);loadClip();get('error').textContent='';
+ }catch(e){get('error').textContent=e.message}
+};
+const table=get('rows'),head=table.insertRow();
+for(const k of ['Route','Path exists','Attempt %','Points','Time s','Slack s','Park %','Contact %','Park error in','Distance in','Success + park %']){let cell=document.createElement('th');cell.textContent=k;head.append(cell)}
+for(const [policy,name,feasible,...r] of lab.scores){
+ const row=table.insertRow();row.insertCell().textContent=policy+' via '+name;row.insertCell().textContent=feasible?'yes':'no';
+ r.forEach((v,j)=>row.insertCell().textContent=[0,4,5,8].includes(j)?(v*100).toFixed(1):v.toFixed(2));
+}
+loadClip();
+</script></html>

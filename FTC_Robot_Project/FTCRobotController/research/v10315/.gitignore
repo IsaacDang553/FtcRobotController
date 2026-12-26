@@ -1,0 +1,5 @@
+__pycache__/
+.venv/
+results/replay_rows.csv
+results/simulation_rows.csv
+results/log.txt

@@ -1,6 +1,10 @@
 # FTC research notebook | 2026-12-13
 
-**Current work** is [V10.3.12 robust estimation and autonomous planning](v10312/README.md).
+**PAUSED by user. Resume only on explicit request.** Start with the
+[master checklist and exact handoff](laboratory/CHECKLIST.md). The new laboratory
+is incomplete and uncompiled. No deployment or physical authorization.
+
+**Last accepted research** is [V10.3.12 robust estimation and autonomous planning](v10312/README.md).
 See the [dashboard](v10312/Dashboard.html), [diagnostic proposal](v10312/SHADOW.md)
 and [previous numerical study](v10311/README.md).
 Physical characterization is paused.
