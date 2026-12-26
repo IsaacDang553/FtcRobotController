@@ -4,7 +4,7 @@
 
 ## PAUSED • 2026-12-13 • supersedes initial statuses below
 
-User explicitly paused all branches. Resume only on explicit request. Local checkpoint
+Development paused by project lead. Resume only with approval. Local checkpoint
 subject “Pause unified lab development and preserve partial research branches”.
 Initial checklist f2e0aad. Accepted research 86475dc, physical V10.3.9 c63ab0e.
 No deployment, activation, Android build or new physical validation this phase.
@@ -38,8 +38,8 @@ No review APK yet. Leave unrelated historical untracked files in place.
 ### Exact continuation order after explicit resumption
 
 1. Read AGENTS.md, TESTING_PROTOCOL.md, v10312/SHADOW.md and the four Java drafts.
-   Full master brief is the user attachment under .codex/attachments/9f3f7236-b9e7-47c3-9f6c-6007763a3f96/Pasted text.txt.
-   Prioritize the laboratory, not a separate research release.
+   Use the scope and safety requirements recorded in this checklist.
+   Prioritize laboratory readiness before further research releases.
 2. Implement LabRunner.Port in the advanced package for HomeCycle access, with
    FieldOdometry/Pinpoint bridge in teamcode. Reuse HomeShotRoutine setup safeguards,
    electrical and timing gates, fresh bulk samples, mode/alias checks, measured

@@ -8,11 +8,28 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import traceback
 import zipfile
+
+# Surface the failing fixture line without dumping the environment or a full path.
+def annotate(kind, value, tb):
+    lines = [f for f in traceback.extract_tb(tb) if f.filename == __file__]
+    if lines:
+        line = lines[-1].lineno
+        caller = lines[-2].lineno if len(lines)>1 else line
+        code = getattr(value, 'errno', None)
+        category = str(value).split(':', 1)[0]
+        if not category.isidentifier() or not category.endswith('Error'):
+            category = kind.__name__
+        print(f'::error file=tools/test_tools.py,line={line}::{category} in fixture line {caller} (errno {code})', flush=True)
+    sys.__excepthook__(kind, value, tb)
+
+if os.environ.get('GITHUB_ACTIONS') == 'true':
+    sys.excepthook = annotate
 
 root = Path(__file__).resolve().parents[1]
 rel = Path('FTC_Robot_Project/FTCRobotController')
-with tempfile.TemporaryDirectory() as t:
+with tempfile.TemporaryDirectory(dir=os.environ.get('RUNNER_TEMP')) as t:
     tmp = Path(t)
     app = tmp/rel
     for p in ('tools/ftc.py',rel/'research/studio/registry.json',rel/'research/studio/analysis.py',
@@ -23,7 +40,8 @@ with tempfile.TemporaryDirectory() as t:
     java.parent.mkdir(parents=True)
     java.write_text('class Example {\n public void first() {}\n}')
     def run(*args, fail=False):
-        r=subprocess.run([sys.executable,'-B',tmp/'tools/ftc.py',*args],capture_output=True,text=True)
+        r=subprocess.run([sys.executable,'-I','-B','-X','utf8',tmp/'tools/ftc.py',*args],
+                         cwd=tmp, capture_output=True, text=True, encoding='utf8')
         if fail:
             assert r.returncode and 'hash mismatch' in r.stderr, r.stderr
         else:

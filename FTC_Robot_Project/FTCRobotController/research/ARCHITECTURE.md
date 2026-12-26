@@ -49,9 +49,8 @@ Control Hub `/sdcard/FIRST/data` → read-only ADB → `%USERPROFILE%\Documents\
 [Operator notes](../V10_3_8.md) cover file roles. `Start FTC Lab.cmd` selects one eligible
 Hub. The external sync script compares MD5 on device, retains local SHA-256 revisions
 under `raw/<device key>/<digest>/<filename>` and builds Dashboard.html and FTC-Analysis.zip.
-The live collection can change. Use `FTC-Backup-V1037/Initial-Analysis.zip` for replication.
-The private workspace backup and Git bundle share the same PC. Off-device redundancy
-has not been established. Never distribute the private workspace ZIP as experimental data.
+The live collection can change. See the [archive and replication policy](../../../docs/DATA.md).
+Keep workspace backups private and separate from experimental exports.
 
 ## Wireless development
 

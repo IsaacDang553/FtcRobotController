@@ -29,7 +29,7 @@ V10.3.9 at c63ab0e remains the physical reference. Transfer optimization is defe
   installation digest and runtime registration checks. Two archived sessions now support timing review. No general field acceptance.
   Establish an unloaded timing baseline first, then characterize loaded behavior
   with linked observations before evaluating predictive recovery.
-- **Source** — `e983f73` preserves V10.3.7. `ac6622b` on `codex/v10.3.8-reliability`
+- **Source** — `e983f73` preserves V10.3.7. `ac6622b` (V10.3.8 reliability revision)
   adds timed acquisition, separate stop reasons, persisted approved cap and late observations.
   [Release notes](../V10_3_8.md) describe the implemented controls. [START_HERE.txt](../START_HERE.txt)
   describes the previous patch. Neither a higher-numbered file nor a historical install guide
