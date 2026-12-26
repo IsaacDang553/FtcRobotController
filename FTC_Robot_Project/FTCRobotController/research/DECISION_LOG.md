@@ -94,3 +94,7 @@ Require builder confirmation, independent characterization and fresh approvals.
 
 For future entries include date, revision, evidence, alternatives, reason,
 tradeoff, validation level and explicit condition for reconsideration.
+
+## Repository review after 936d2e6
+
+The team reports a replacement transfer. Require a new profile and explicit approval. The physical baseline remains historical. Preserve the V10.3.9 controller unchanged. Isolated builds passed for c63ab0e and 936d2e6. Compilation does not close the lab validation checklist. The [review map](../../../CHANGELOG.md) separates original commits from publishable snapshots. [Reproduction notes](../../../docs/DATA.md) identify the frozen archive. The strict replay reproduced 48.569 RPM. No new physical evidence or permission to deploy.

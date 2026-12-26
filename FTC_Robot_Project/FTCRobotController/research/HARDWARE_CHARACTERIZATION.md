@@ -2,16 +2,17 @@
 
 [Research index](CURRENT_STATE.md) · [Architecture](ARCHITECTURE.md) · [Test protocol](TESTING_PROTOCOL.md)
 
-**Replacement status: provisional, no powered use approved.** Confirm the mechanical
+**Update: the team reports a transfer hardware change. No powered use approved.**
+The installed replacement model, gear ratio, encoder and external transmission are unverified. The earlier HD Hex plan is a hypothesis. Block all historical feed commands, durations, current limits and distance targets on the replacement. Confirm the mechanical
 configuration with the builder before implementing any powered replacement test.
-The installed V10.3.9 lab assumes the existing transfer. It has no hardware-profile
+The installed V10.3.9 lab assumes the historical transfer. It has no hardware-profile
 interlock. Do not run its transfer commands on the replacement.
 
 ## Configuration register
 
 | Identity | Evidence | Assembly | Open questions |
 |---|---|---|---|
-| `transfer-core-01` | Team reports currently installed, retain as historical baseline | REV Core Hex REV-41-1300, integrated 72:1 gearbox | External transmission, direction, actual loaded travel and stopping distance |
+| `transfer-core-01` | Historical only, superseded per team report | REV Core Hex REV-41-1300, integrated 72:1 gearbox | External transmission, direction, actual loaded travel and stopping distance |
 | `transfer-hd-direct-candidate` | Planned only | Likely REV HD Hex REV-41-1291 without gearbox, direct coupling provisionally 1:1 | Confirm exact motor, coupling, overall ratio, roller geometry, torque margin and encoder sign. Assign a new identity if gearing changes. |
 | `flywheel-hd-01` | Team report | One REV-41-1291 drives two approximately 4-inch green wheels and metal discs on a common shaft | Assume 1:1 only for provisional interpretation. Verify shaft ratio, effective diameter, disc masses, radii and slip before estimating inertia or energy. |
 

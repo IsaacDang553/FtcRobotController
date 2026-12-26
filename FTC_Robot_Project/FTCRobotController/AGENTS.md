@@ -1,6 +1,6 @@
 # FTC research engineering
 
-Start with [current evidence and index](research/CURRENT_STATE.md) and [test protocol](research/TESTING_PROTOCOL.md).
+Transfer hardware changed. No carryover of historical calibration. From the Git root use `ftc.cmd context TOPIC` and consult relevant sections of [current evidence and index](research/CURRENT_STATE.md) and [test protocol](research/TESTING_PROTOCOL.md).
 The Gradle project here is nested below the Git root. Use TeamCode/src/main/java,
 never the archived TeamCode/TeamCode copy. Older replacement instructions are historical.
 

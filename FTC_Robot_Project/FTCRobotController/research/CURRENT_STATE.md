@@ -2,7 +2,7 @@
 
 **PAUSED by user. Resume only on explicit request.** Start with the
 [master checklist and exact handoff](laboratory/CHECKLIST.md). The new laboratory
-is incomplete and uncompiled. No deployment or physical authorization.
+is incomplete. A subsequent isolated debug build of 936d2e6 passed. No deployment or physical authorization.
 
 **Last accepted research** is [V10.3.12 robust estimation and autonomous planning](v10312/README.md).
 See the [dashboard](v10312/Dashboard.html), [diagnostic proposal](v10312/SHADOW.md)
@@ -22,7 +22,7 @@ V10.3.9 at c63ab0e remains the physical reference. Transfer optimization is defe
 ## Status by evidence level
 
 - **Installed** — [V10.3.9 timing revision](V10_3_9.md) from `c63ab0e` passed
-  installation digest and runtime registration checks. Physical timing is unmeasured.
+  installation digest and runtime registration checks. Two archived sessions now support timing review. No general field acceptance.
   Establish an unloaded timing baseline first, then characterize loaded behavior
   with linked observations before evaluating predictive recovery.
 - **Source** — `e983f73` preserves V10.3.7. `ac6622b` on `codex/v10.3.8-reliability`
@@ -45,9 +45,9 @@ V10.3.9 at c63ab0e remains the physical reference. Transfer optimization is defe
 
 ## Priority order
 
-The Core Hex remains the reported transfer configuration. Defer extensive tuning.
-Two V10.3.9 sample sets are now archived and await analysis. The planned direct-drive
-HD Hex is provisional. No powered replacement test implementation or use until
+**Hardware change reported by the team.** The current replacement is unidentified.
+Core Hex is historical only. Disable powered use pending configuration and approval.
+Two V10.3.9 sessions have been [replayed](offline/README.md). A direct-drive HD Hex remains a hypothesis. No powered replacement test implementation or use until
 mechanical confirmation. Existing feed commands and approvals cannot carry over.
 
 1. Before physical operation, review stop latency and observation retention against the code.
@@ -56,7 +56,7 @@ mechanical confirmation. Existing feed commands and approvals cannot carry over.
    cooldown confirmation and complete exports. Preserve aborted runs alongside successes.
 3. Only after review, collect linked transfer and observed outcome data. Separate unmarked
    attempts from misses. Establish reproducible single outcomes before three-ball claims.
-4. Recover the retrospective model-fitting script and split. The current replay disagrees
+4. Recover the retrospective model-fitting script and split. The retrospective replay (104.906 versus 104.761 RPM) disagrees
    with the reported improvement. Keep the controller unchanged pending better evidence.
 
 For every update add the date, source revision, archive hash, observed results, validation

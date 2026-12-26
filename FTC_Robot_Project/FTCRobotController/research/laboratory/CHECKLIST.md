@@ -1,5 +1,7 @@
 # Coordinated laboratory checklist
 
+> **Later review.** The team reports changed transfer hardware. No powered use or carryover of historical calibration. The 936d2e6 Android build passed in isolation. The unified lab remains incomplete. Two V10.3.9 sessions were subsequently archived and replayed. Earlier status statements below describe their original checkpoint.
+
 ## PAUSED • 2026-12-13 • supersedes initial statuses below
 
 User explicitly paused all branches. Resume only on explicit request. Local checkpoint

@@ -1,5 +1,7 @@
 # Testing and operator protocol
 
+> **Later review.** The team reports changed transfer hardware. No powered use or carryover of historical calibration. The 936d2e6 Android build passed in isolation. The unified lab remains incomplete. Two V10.3.9 sessions were subsequently archived and replayed. Earlier status statements below describe their original checkpoint.
+
 [Notebook](CURRENT_STATE.md) · [Release instructions](../V10_3_8.md) · [Data audit](EXPERIMENTAL_FINDINGS.md)
 
 ## Before deployment
