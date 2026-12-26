@@ -21,3 +21,6 @@ Start with one compact query and inspect only relevant source, affected tests an
 SQLite, JSON and logs live in ignored .ftc-local. A source stat change or class inventory change refreshes Java entries. Use --fresh after timestamp-preserving copies. The analysis rehashes the archive and validates selected CSV bytes on first contact with a new container. The cache includes metadata, implementation, runtime, model and hardware documentation. Unverified exports stay unclassified. For full inventory checks use tools/check.py --archive PATH. Simulation keys also include the Git revision, working Java, offline Python, seed, plant and dependency versions. Successful checks and builds always run fresh. --fresh discards disposable cached values. Keep local cache and logs private.
 
 On failure inspect the named log, resolve the missing dependency or ambiguous revision and repeat. Never edit measurements to satisfy a check. Rehearse the cache tests with `python -B tools/test_tools.py`. Avoid parallel writers. Review the diff before committing any generated report.
+
+
+[Validation evidence and measured costs](REVIEW.md)
