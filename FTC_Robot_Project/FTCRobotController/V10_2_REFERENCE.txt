@@ -1,0 +1,67 @@
+V10.2 — READY SHOT AUTO (experimental shooting-stage patch)
+===========================================================
+Back up current TeamCode. Merge the five new Java files under TeamCode into matching
+packages. Uses existing AdvancedSettings.java. No existing RPM, Transfer, ShooterAuto,
+odometry or competition files are replaced. New names deliberately avoid conflicts.
+The exact prior generated V10 controller source was unavailable in this runtime; the
+controller equation was reconstructed from documented V9.1 coefficients and replayed
+against both recorded V9.1 trials in LabExport-84592107.zip. Replay uses recorded
+per-trial feedforward (0 and +0.03231 V trims); deployed controller uses +0.03231 V.
+Not a bit-for-bit comparison with the previous Java implementation.
+
+Existing auto in original ShooterAuto.feedUntilPark uses intake testmotor1, transfer
+and a cutoff of 24.5 seconds. New ReadyShotAutoBlocks.shootReadyUntilPark(elapsed,
+pulseMs,tolerance,attempts) is an opt-in substitute for that stage only, with same
+24.5 s match-elapsed cutoff and 20.5 s maximum powered-session boundary. It returns
+when pulses/recovery complete, a fault occurs, or time runs out; it does not park.
+Measure elapsed from START, not from the shooting stage. Retain your known parking
+Blocks and check all results. No intake command is made; use pre-staged balls only.
+Do not call legacy RPM/Transfer/ShooterAuto or ModelFlywheel blocks in the same
+OpMode, including earlier background holds. No other writer to launch1 or transfer.
+Motor ownership is an operator contract plus runtime conflict checks, not a universal
+lock against other code. Keep the original working autonomous as a fallback.
+
+FIRST LOADED TEST (only when ball and charged battery available)
+Use builder/mentor verification of guarded, secured shooter, correct transmission,
+speed, electrical and thermal ratings, motor directions and clear approved target/
+backstop. Never hand-feed moving hardware. Keep chassis stationary and people clear.
+You need a previously measured one-ball transfer duration at 100% power. Do not guess.
+The default pulse is 0 (disabled); no assumed timing. Select V10.2 - Ready Shot Auto.
+INIT: D-pad UP/DOWN to enter calibrated milliseconds (10 ms steps); LEFT/RIGHT sets
+max attempts 1–3 (default 1). Y confirms hardware/setup before START. START runs;
+BACK/STOP aborts. Calibration is still required, including actual pulse length under
+loop timing and verification that one pulse feeds only one ball. Start with a single
+ball and one attempt before three-ball trials. A pulse is NOT a confirmed shot or score.
+Standalone OpMode does not move or park; do not use as a full match autonomous.
+
+BLOCKS (after successful loaded testing, at known stationary shooting position)
+  ReadyShotAutoBlocks.shootReadyUntilPark(secondsSinceStart, calibratedPulseMs, 60, 3)
+  -> boolean (all requested command pulses and final recovery complete, cleanup OK)
+  Then run your existing parking logic if safe; inspect results even on false.
+  target 2250 RPM, transfer hardware name transfer, forward power 1.0.
+  Tolerance 30–60 RPM, raw within +/-100, continuous measured dwell >=0.5 seconds.
+  Pulse 1–1000 ms (standalone D-pad increments 10 ms). Choose measured duration.
+  Initial battery 12.4–16 V, loaded voltage >=11.5 V, flywheel 56%/6.65 V cap,
+  2350 RPM software guard, flywheel 7.5 A instant / 6 A for 0.25 s guards.
+  Additional 10 A sum of measured motor currents and stationary wheel current guards
+  are provisional screening limits (not total battery current or manufacturer ratings).
+  Severe RPM dip below 1500 aborts feed; this heuristic is unvalidated with balls.
+  Ordinary RPM drop during a committed pulse does NOT chop transfer on/off: one smooth
+  full-power pulse starts only when ready, then zero power until fresh measured recovery.
+  It does NOT guarantee RPM remains ready while the ball is being transferred; that
+  requires physical calibration. No second pulse starts before a fresh readiness dwell.
+  If no staged-ball sensor configured, assumes ball is staged; no ball detection.
+  If existing AdvancedSettings.STAGED_BALL_SENSOR is configured, uses that threshold
+  to authorize a pulse start (not shot confirmation). No predictive early firing.
+  Power is cut and flywheel configuration restored on exit; flywheel coasts. Software
+  loop timing, SDK I/O, mechanical/thermal safety and shot energy loss unvalidated.
+  No automatic retries or power increases. Stop on jam, heat, vibration or abnormal noise.
+  Transfer duration is software sampled (approximately 45–65 ms plus I/O); actual
+  physical powered duration may differ, so short pulses are not precisely timed.
+
+LOGS: FlywheelLab-ReadyShot102-*.csv under robot data directory, existing FlywheelLab-
+export prefix. Contains RPM, current, voltage, transfer command, pulse count/state.
+Final row reports requested zero outputs, not independently verified actual power.
+Export partial results after any fault. No new physical testing requested while battery low.
+Validation/results.txt: SDK compatibility compile, deterministic desktop simulation/logic
+checks and replay of two historical runs. No full Android Studio build or loaded validation.

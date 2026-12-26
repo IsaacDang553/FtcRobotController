@@ -1,0 +1,1 @@
+package com.acmerobotics.roadrunner; public class Pose2d {public final Vector2d position; public final Rotation2d heading;public Pose2d(double x,double y,double h){position=new Vector2d(x,y);heading=new Rotation2d(h);}}

@@ -19,6 +19,16 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
     private static final String LOG_TAG = "FlywheelBlocks";
     private static final AtomicReference<Session> ACTIVE = new AtomicReference<>();
 
+    private static java.lang.ref.WeakReference<LinearOpMode> modelOwner = new java.lang.ref.WeakReference<>(null);
+    private static boolean selectModel;
+    /** Must be selected before first RPM command in the current OpMode. */
+    public static synchronized boolean useVoltageCompensatedHold(boolean enabled) {
+        LinearOpMode owner=linearOpMode;
+        if(owner==null||!owner.opModeIsActive())return false;
+        Session s=ACTIVE.get();
+        if(s!=null&&s.owner==owner&&!s.closed)return s.model==enabled;
+        modelOwner=new java.lang.ref.WeakReference<>(owner);selectModel=enabled;return true;
+    }
     private FlywheelBlocks() {
     }
 
@@ -146,7 +156,7 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
         if (existing != null) {
             existing.close();
         }
-        Session next = new Session(owner, withFeeder);
+        Session next = new Session(owner, withFeeder, modelOwner.get()==owner && selectModel);
         ACTIVE.set(next);
         if (manager.registerListener(next) != owner || owner.isStopRequested()) {
             next.close();
@@ -162,6 +172,7 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
 
     private static final class Session implements OpModeManagerNotifier.Notifications {
         final LinearOpMode owner;
+        final boolean model;
         private final FlywheelShooter shooter;
         private final FlywheelToggle toggle = new FlywheelToggle();
         private final ScheduledExecutorService monitor = Executors.newSingleThreadScheduledExecutor(task -> {
@@ -175,9 +186,11 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
         private Object holdSource = new Object();
         volatile boolean closed;
 
-        Session(LinearOpMode owner, boolean withFeeder) {
+        Session(LinearOpMode owner, boolean withFeeder, boolean model) {
             this.owner = owner;
-            shooter = FlywheelShooter.open(owner.hardwareMap, withFeeder);
+            this.model=model;
+            shooter = FlywheelShooter.open(owner.hardwareMap, withFeeder && !model);
+            if(model)shooter.enableVoltageHold(owner.hardwareMap);
             // Let the Hub's velocity loop reach and hold the selected RPM directly. Cutting its
             // target to zero on each overspeed creates coast/restart cycles around a tight band.
             shooter.setRampRate(0);
@@ -187,7 +200,7 @@ public final class FlywheelBlocks extends BlocksOpModeCompanion {
             shooter.setRecoveryAssist(false);
             // Correct persistent measured offset without changing the requested shot RPM or its READY band.
             shooter.setVelocityTrimEnabled(AdvancedSettings.BLOCKS_FLYWHEEL_AUTO_TRIM);
-            shooter.setReadySettleSeconds(AdvancedSettings.BLOCKS_RPM_SETTLE_SECONDS);
+            shooter.setReadySettleSeconds(model?.5:AdvancedSettings.BLOCKS_RPM_SETTLE_SECONDS);
             shooter.setSpinupAssist(AdvancedSettings.BLOCKS_FLYWHEEL_SPINUP_ASSIST);
             shooter.setFastResponse(AdvancedSettings.BLOCKS_FLYWHEEL_FAST_RESPONSE);
         }

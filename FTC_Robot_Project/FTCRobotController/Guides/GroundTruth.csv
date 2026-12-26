@@ -1,0 +1,1 @@
+log_filename,trial_id,mode,surface_and_side,tile_seam_or_location,battery_id,battery_start_v,robot_mass_lb_if_known,payload_and_mechanisms,cold_or_warm,wheel_condition,angle_deg,requested_power,turn_sign,true_x_in,true_y_in,true_heading_deg,actual_range_in,actual_bearing_deg,tag_id,lighting,ball_condition,shot_hit_or_miss,notes

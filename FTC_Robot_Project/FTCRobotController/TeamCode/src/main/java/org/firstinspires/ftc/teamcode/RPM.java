@@ -8,6 +8,9 @@ public final class RPM {
     private RPM() {
     }
 
+    @ExportToBlocks(tooltip="Experimental voltage-compensated 2250 RPM hold. Call after START before any RPM Block; false selects legacy. Check return. No automatic feeding.",parameterLabels={"Use model"})
+    public static boolean useVoltageCompensatedHold(boolean enabled){return FlywheelBlocks.useVoltageCompensatedHold(enabled);}
+
     @ExportToBlocks(
             tooltip = "Start holding a flywheel RPM and continue to the next block. Use 0 to stop.",
             comment = "Call after wait for start. The speed stays selected while other blocks run.",

@@ -1,0 +1,100 @@
+QUICK FIX — V10.3.1
+If V10.3 or V10.4 is installed, replace only ShotCalibrationLab.java and
+advanced/ShotCalibrationRoutine.java in their existing packages. Do not create duplicate
+classes. Other files are unchanged dependencies. Build/deploy, select V10.3.1.
+1. With A and RB released, enter the verified pulse/upper bound. Default 0 intentionally disables arming.
+2. Tap Y. Arming requirement and live battery voltage are displayed. Expect true / false.
+3. Hold RB; at READY, fresh A starts transfer. Metered: hold A until exit then release;
+   fixed: tap A once. Continue holding RB until recovery completes.
+4. If preflight reports a moving motor or low battery, release RB, correct the issue,
+   then Y again. These cases no longer permanently lock. No automatic restart or power bypass.
+5. BACK on the idle setup screen disarms rather than hard-locks. BACK during a powered
+   trial still aborts. Genuine powered faults, configuration faults, or failed stage outcomes
+   remain hard locks; export and inspect before further tests. Unknown exit count no longer
+   accidentally confirms an observation when Y is pressed; enter actual exits or BACK to save partial.
+Transfer remains integrated at the original commanded power; intake remains OFF. If intake
+is required to advance a ball, do not test the transfer-only configuration with balls until
+mechanical staging is confirmed. No motor limits or calibration sequence changed.
+FTC V10.3.1 — GUIDED SHOT CALIBRATION LAB (arming fix)
+======================================
+One OpMode, 3 stages, 5 planned ball exits, one consolidated export. Partial results are useful.
+The five V10.2 Java files are included unchanged. Three new files: ShotCalibrationLab.java,
+advanced/ShotCalibrationRoutine.java, advanced/ShotCalibrationSequence.java. Merge the
+TeamCode tree into existing project (AdvancedSettings required). If V10.2 installed, only
+these three files need adding. Back up project. Rebuild/deploy. No existing code replaced.
+
+PREPARATION — do not run on low battery or without a safe setup.
+Mentor/builder verifies guarded secured flywheel, approved target/backstop, correct ball path,
+transmission, speed/current/thermal ratings, correct motor config and safe transfer pulse upper
+bound. Never hand-feed moving hardware. Chassis stationary, wheels/intake stopped, people clear.
+Stage ONLY one ball in stages 1 and 2; stage three only in a known safe, functioning ball path.
+Never reload until ALL moving parts have stopped and cooled. No legacy RPM/Transfer/ShooterAuto
+or other writers in this OpMode. No drive or intake commands. Release RB/BACK/STOP aborts;
+flywheel coasts. Stop on jam, multiple unintended exits, abnormal heat/noise/vibration. No retries after a powered fault within a failed session. A preflight-only refusal for low battery or motors still moving can be corrected and rearmed. Export partial data. Do not bypass guards. Software motor limits are not
+hardware ratings. Keep V10.2 and the proven match program as fallbacks.
+
+SELECT V10.3.1 - Shot Calibration Lab, INIT, START. No motor activation yet.
+Setup: D-pad UP/DOWN changes pulse setting (10 ms; LB held = 100 ms coarse; 0 disables).
+Stage 1 only: RIGHT/LEFT enter measured shooter-to-target distance in inches (LB = 12 in coarse;
+0 means not entered). Use same placement for all stages. X toggles metered/fixed mode (default
+metered). Start with a builder-approved max pulse duration in metered mode, or previously
+verified one-ball pulse duration in fixed mode; never guess or automatically escalate.
+Y arms current settings with RB/A released. Hold RB throughout powered portion; wait for
+telemetry READY: press A. Fresh A starts first feed only after RPM has settled 0.5 s (60 RPM
+filtered / 100 raw). If metered, hold A until observed exit then release, subject to selected cap;
+if fixed, tap A, pulse continues through ordinary RPM dip. Do NOT hold A before READY; a fresh
+press is needed. Hold RB until completion after recovery (up to 20.5 s); release anytime to stop.
+
+STAGES
+1. One ball: metered (or known fixed). On completion release RB. Record actual observed exits
+   and target hits, NOT pulse count. In observation screen UP/DOWN changes exits, RIGHT/LEFT
+   hits, X toggles abnormal/jam, Y saves once exits are known (hits may remain unknown; -1 in CSV). BACK records partial observations and locks.
+   Last SDK-command duration displayed. Metered result includes human response time and command
+   latency; not an exact ball exit time. If exactly one exit, no issue, successful controller
+   and saved confirmation, advances. Measured metered duration rounded to nearest 10 ms becomes
+   provisional stage-2 candidate if within 50–1000 ms; review before confirming Y. Adjust as
+   appropriate using observation/video, or leave disabled if uncertain. It is not a recommended
+   or optimal duration merely because one ball exited. If stage 1 used fixed, duration retained.
+2. One ball: fixed duration confirmation. Wait full stop/cooldown and reload one ball. Y confirms
+   the fixed setting, hold RB and fresh A at READY. Exactly one exit required to advance. Record
+   accuracy and any abnormal behavior as above. Same distance and 2250 RPM. Setting can be adjusted
+   before this test only. No automatic adaptation or shortening.
+3. Three staged balls: same verified fixed duration and placement, settings locked. Y then RB,
+   fresh A when READY. Following pulses start automatically only on fresh recovery dwell, staged
+   sensor if configured, and time budget. With no configured sensor, presence is assumed; verify
+   staging beforehand and observe continuously. Release RB immediately if jam/multiple exit or
+   anything unexpected. Record aggregate actual exits/hits; counts are not per-pulse confirmation.
+   No intake activation. Three attempts may not fit in the tested session limit; save partial
+   results rather than bypass it. Require all three exits and normal controller completion to pass.
+
+DATA
+FlywheelLab-Cal103-*.csv: ~45 ms requested sample interval (SDK latency varies; may shorten at
+feed deadline), sample timestamps, raw/filtered RPM, encoder counts/transfer velocity, power
+before and after sample, current, voltage, voltage ceiling, staged distance (if configured),
+state, pulse count, readiness, input parameters. Transfer encoder values are not meaningful if
+no encoder connected. Final fault row may contain last available measurements; no claim of
+hardware feedback after shutdown. Current sum includes measured intake current if configured;
+not total battery current. Electrical screening uses same limits as V10.2, with this additional
+intake-current accounting and mode/direction monitoring for transfer. No current limits raised.
+-events.csv: command ON/OFF SDK call begin and return timestamps, config, final readiness.
+Observation CSV links to sample filename; actual exit/hit counts are operator observations.
+SDK timestamps bracket software calls, not verified mechanical power edges or ball exit. If
+possible, record video safely from outside the shooting area for actual ball timing/trajectory.
+Calibration loop shares the V10.2 PI equation and 2250 RPM target; pulse timing uses actual SDK
+command-return reference and may shorten the next sleep near deadline. V10.2 itself still uses
+its original sampled scheduler; calibrator results must be checked against match implementation
+before transferring final timing. No automatic feed setting or controller gain changes applied.
+Use existing V6.8 Robot Laboratory R3 export; all CSV names start FlywheelLab-. Send ONE latest
+LabExport ZIP. Optional desktop report: python analysis/analyze_calibration.py LabExport-xxx.zip
+Produces per-pulse command timings, measured RPM nadir/drop, post-feed dwell recovery estimates
+at 30/40/50/60 RPM, voltage sag/current, encoder travel, baseline noise, saturation and outcomes.
+No claims of individual shot speed, actual ball exit timing, scoring accuracy from RPM alone,
+or predictive timing from a single trial. 5 exits is a practical initial characterization, not
+statistically adequate to tune every variable. Later controlled repeats and multiple distances
+are needed for accuracy, feed power, operating-point models, and robust gain optimization.
+
+SOFTWARE VALIDATION: 119862 synthetic scheduler assertions and 800 stage progression checks;
+SDK compatibility javac of all eight Java files against original FTC/Android jars with a
+Dashboard annotation stub. Analyzer synthetic fixture passed. Not a full Gradle build or hardware
+validation. No powered tests required until charged battery and balls available. V10.2 files are
+unchanged; V10_2_REFERENCE.txt is original documentation. Old validation records are historical.

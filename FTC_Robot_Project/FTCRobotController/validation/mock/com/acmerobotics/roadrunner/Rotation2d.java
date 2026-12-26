@@ -1,0 +1,1 @@
+package com.acmerobotics.roadrunner; public class Rotation2d {double a; public Rotation2d(double a){this.a=a;}public static Rotation2d exp(double a){return new Rotation2d(a);}public double minus(Rotation2d b){return Math.IEEEremainder(a-b.a,2*Math.PI);}public double toDouble(){return a;}}

@@ -9,7 +9,8 @@ import org.firstinspires.ftc.teamcode.PinpointLocalizer;
 /** Hand-push setup: no drivetrain, intake, transfer or launcher motor commands. */
 @TeleOp(name = "Robot - Pinpoint Setup", group = "Testing")
 @SuppressWarnings("unused") // FTC discovers this OpMode through its TeleOp annotation.
-public final class OdometryPoseTest extends LinearOpMode {
+public final class
+OdometryPoseTest extends LinearOpMode {
     private static final Pose2d ORIGIN = new Pose2d(0, 0, 0);
 
     @Override public void runOpMode() throws InterruptedException {

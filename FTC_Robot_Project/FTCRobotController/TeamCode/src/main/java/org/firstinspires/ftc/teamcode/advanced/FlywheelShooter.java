@@ -74,7 +74,7 @@ final class FlywheelShooter {
     private String status;
     private String lastRequest = "";
     private Telemetry shotTelemetry;
-    private final Telemetry.Item[] shotRows = new Telemetry.Item[4];
+    private final Telemetry.Item[] shotRows = new Telemetry.Item[8];
     private int shotRowCount;
 
     static FlywheelShooter open(HardwareMap map, boolean withFeeder) {
@@ -152,7 +152,62 @@ final class FlywheelShooter {
         status = idleStatus;
     }
 
+    private boolean voltageHold, modelPowered;
+    private HardwareMap modelMap;
+    private VoltageHoldPI modelPI;
+    private double modelStart, modelLast, modelFiltered, modelDuty, modelHigh=Double.NaN;
+    private DcMotorEx[] modelLoads;
+    void enableVoltageHold(HardwareMap map){voltageHold=true;modelMap=map;}
+    private boolean sameMotor(DcMotorEx a,DcMotorEx b){return a.getController()==b.getController()&&a.getPortNumber()==b.getPortNumber();}
+    private void modelUpdate(double now,double rpm){
+        // Only flywheel writes: existing manual transfer/intake remain independently controlled.
+        lastUpdate=now;
+        if(wheel==null)return;
+        actual=wheel.getVelocity()*60/ticksPerRev;
+        if(rpm==0){if(modelPowered||target!=0)stop();fault=false;status=idleStatus;return;}
+        if(fault)return;
+        if(rpm!=2250||ticksPerRev!=28||!Double.isFinite(maxRpm)||maxRpm<2350){fail("Model: 2250 RPM and 28 encoder ticks required");return;}
+        batteryVolts=battery==null?Double.NaN:battery.getVoltage();currentAmps=wheel.getCurrent(CurrentUnit.AMPS);
+        if(!Double.isFinite(actual)||actual< -100||actual>=2350||!Double.isFinite(batteryVolts)||batteryVolts<11.5||batteryVolts>16||!Double.isFinite(currentAmps)||currentAmps<0||currentAmps>=7.5){fail("Model: RPM, voltage or current guard");return;}
+        if(!modelPowered){
+            if(batteryVolts<12.4||Math.abs(actual)>50||Math.abs(wheel.getPower())>.001){fail("Model: recharge (12.4 V) and wait for full stop");return;}
+            String[] names={"frontLeft","backLeft","frontRight","backRight","transfer","testmotor1"};
+            modelLoads=new DcMotorEx[names.length];
+            for(int i=0;i<names.length;i++){
+                DcMotorEx m=modelMap.tryGet(DcMotorEx.class,names[i]);
+                if(m==null&&i<5){fail("Model: missing motor "+names[i]);return;}
+                if(m==null)continue;
+                if(sameMotor(m,wheel)){fail("Model: motor alias");return;}
+                for(int j=0;j<i;j++)if(modelLoads[j]!=null&&sameMotor(m,modelLoads[j])){fail("Model: load motor alias");return;}
+                double p=m.getPower(),v=m.getVelocity();if(!Double.isFinite(p)||Math.abs(p)>.001||!Double.isFinite(v)||Math.abs(v)>50){fail("Model: start while stationary, other motors stopped");return;}
+                modelLoads[i]=m;
+            }
+            modelPI=new VoltageHoldPI();modelFiltered=Math.max(0,actual);modelDuty=0;modelStart=modelLast=now;modelHigh=Double.NaN;
+            target=commandRpm=motorCommandRpm=rpm;inBandSince=firstSpinUp=Double.NaN;atSpeed=false;
+            modelPowered=true;wheel.setPower(0);wheel.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);status="Model spin-up";return;
+        }
+        double dt=now-modelLast;
+        if(now-modelStart>=20.5||dt>.25||dt<0){fail("Model: session duration or timing guard");return;}
+        if(wheel.getMode()!=DcMotor.RunMode.RUN_WITHOUT_ENCODER||wheel.getDirection()!=AdvancedSettings.FLYWHEEL_DIRECTION||!Double.isFinite(wheel.getPower())||Math.abs(wheel.getPower()-modelDuty)>.01){fail("Model: conflicting flywheel command");return;}
+        double sum=currentAmps;
+        for(int i=0;i<modelLoads.length;i++)if(modelLoads[i]!=null){DcMotorEx m=modelLoads[i];double c=m.getCurrent(CurrentUnit.AMPS),p=m.getPower();if(!Double.isFinite(c)||c<0||!Double.isFinite(p)||(i<4&&(c>=3||Math.abs(p)>.20001))){fail("Model: concurrent motor guard");return;}sum+=c;}
+        if(!Double.isFinite(sum)||sum>=10){fail("Model: combined motor current guard");return;}
+        if(currentAmps>=6){if(Double.isNaN(modelHigh))modelHigh=now;else if(now-modelHigh>=.25){fail("Model: sustained current guard");return;}}else modelHigh=Double.NaN;
+        if(now-modelStart>2&&modelDuty>.30&&actual<100){fail("Model: no speed guard");return;}
+        // Readiness polling may happen much faster than the 20 ms monitor.
+        if(Math.abs(actual-rpm)>100){inBandSince=Double.NaN;atSpeed=false;}
+        if(dt<.005)return;
+        modelFiltered+=(Math.max(0,actual)-modelFiltered)*(1-Math.exp(-dt/.12));
+        double band=Math.min(60,readyBandRpm());
+        if(Math.abs(modelFiltered-rpm)<=band&&Math.abs(actual-rpm)<=100){if(Double.isNaN(inBandSince))inBandSince=now;atSpeed=now-inBandSince>=.5;}else{inBandSince=Double.NaN;atSpeed=false;}
+        if(atSpeed&&Double.isNaN(firstSpinUp))firstSpinUp=now-modelStart;
+        double next=modelPI.update(modelFiltered,batteryVolts,dt);
+        if(System.nanoTime()*1e-9-now>.10||System.nanoTime()*1e-9-modelStart>=20.5){fail("Model: stale motor command");return;}
+        wheel.setPower(next);modelDuty=next;modelLast=now;
+        status=atSpeed?"Model READY":next*batteryVolts>=VoltageHoldPI.limit(batteryVolts)-.03?"Model voltage limited":"Model spin-up / recovery";
+    }
     void update(double now, double rpm, boolean feedAllowed, boolean request) {
+        if(voltageHold){modelUpdate(now,rpm);return;}
         double dt = Double.isNaN(lastUpdate) ? 0 : Math.max(0, Math.min(0.1, now - lastUpdate));
         lastUpdate = now;
         if (wheel == null) {
@@ -389,7 +444,9 @@ final class FlywheelShooter {
             recoveryArmed = false;
             coastingSince = lastInBand = inBandSince = highCurrentSince = Double.NaN;
             atSpeed = false;
-            if (wheel != null) {
+            if (wheel != null && voltageHold) {
+                try{wheel.setPower(0);if(modelPowered)wheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);wheel.setPower(0);}finally{modelPowered=false;modelDuty=0;modelPI=null;}
+            } else if (wheel != null) {
                 // Write a zero target through the same SDK API used for positive targets.
                 wheel.setVelocity(0);
             }
@@ -495,11 +552,11 @@ final class FlywheelShooter {
     }
 
     double toleranceRpm(double rpm) {
-        return Math.min(overspeedMargin, Math.min(rpmTolerance, 0.10 * rpm));
+        return Math.min(voltageHold?60:overspeedMargin, Math.min(rpmTolerance, 0.10 * rpm));
     }
 
     boolean rpmReady() {
-        return target > 0 && atSpeed && !fault && feed == Feed.IDLE;
+        return target > 0 && atSpeed && !fault && feed == Feed.IDLE && (!voltageHold || (modelPowered && Math.abs(actual-target)<=100 && System.nanoTime()*1e-9-modelLast<=.10));
     }
 
     void resetReadiness() {
@@ -507,7 +564,7 @@ final class FlywheelShooter {
         atSpeed = false;
     }
 
-    double sampleTime() { return lastUpdate; }
+    double sampleTime() { return voltageHold&&modelPowered?modelLast:lastUpdate; }
     double commandRpm() { return motorCommandRpm; }
     double settleSeconds() { return settleSeconds; }
     boolean ownsFeeder(Object controller, int port) {
@@ -581,6 +638,7 @@ final class FlywheelShooter {
         } else {
             shotRow("Flywheel", "%s", fault || wheel == null ? status : "OFF");
         }
+        if(voltageHold){shotRow("Controller", "Voltage PI | %s",status);shotRow("Battery / duty", "%.2f V / %.1f%%",batteryVolts,modelDuty*100);shotRow("Filtered RPM", "%.0f",modelFiltered);}
     }
 
     private void shotRow(String caption, String format, Object... values) {

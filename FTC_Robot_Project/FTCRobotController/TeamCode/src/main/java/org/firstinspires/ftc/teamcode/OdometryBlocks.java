@@ -92,7 +92,7 @@ public final class OdometryBlocks extends BlocksOpModeCompanion {
                 start.position.x, start.position.y, maxMotorPower), degrees == 0, false);
     }
 
-    @ExportToBlocks(tooltip = "Set the starting field pose once after START. 0 degrees faces +X, 90 faces +Y.",
+    @ExportToBlocks(tooltip = "Set the starting field pose after START. Repeating the same origin preserves the current pose. 0 degrees faces +X, 90 faces +Y.",
             parameterLabels = {"X (inches)", "Y (inches)", "Heading (degrees)"})
     public static boolean initializeOdometry(double x, double y, double headingDegrees) {
         try {
@@ -101,7 +101,7 @@ public final class OdometryBlocks extends BlocksOpModeCompanion {
         } catch (RuntimeException failure) { return fail(failure.getMessage()); }
     }
 
-    @ExportToBlocks(tooltip = "Reassign a KNOWN field pose while stationary. Does not move the robot.",
+    @ExportToBlocks(tooltip = "Set or reassign a KNOWN field pose while stationary. Does not move the robot. Do not call in a loop.",
             parameterLabels = {"X (inches)", "Y (inches)", "Heading (degrees)"})
     public static boolean resetPose(double x, double y, double headingDegrees) {
         try {
@@ -206,10 +206,21 @@ public final class OdometryBlocks extends BlocksOpModeCompanion {
     }
 
     private static void show(LinearOpMode active, OdometryMotion.Result result) {
-        active.telemetry.addData("V6 Hub yaw", result.status);
+        active.telemetry.addData("V7 Hub yaw", result.status);
         active.telemetry.addData("Pose X / Y / heading", "%.2f / %.2f / %.1f",
                 result.pose.position.x, result.pose.position.y, Math.toDegrees(result.pose.heading.toDouble()));
         active.telemetry.addData("Peak wheel command", "%.1f%%", 100 * result.peakWheelPower);
+        if (result.adaptiveTranslation) {
+            active.telemetry.addData("Approach voltage / speed", "%.2f V / %.2f in/s",
+                    result.approachVoltage, result.approachSpeed);
+            active.telemetry.addData("Approach request / applied", "%.1f%% / %.1f%%",
+                    100 * result.approachRequested, 100 * result.approachApplied);
+            active.telemetry.addData("Approach boost / peak", "%.1f%% / %.1f%%",
+                    100 * result.approachBoost, 100 * result.peakApproachBoost);
+            active.telemetry.addData("Approach brake margin", "%.2f in", result.approachBrakeMargin);
+        }
+        if (result.calibratedBraking) active.telemetry.addData("V7 speed / brake cutoff", "%.2f / %.2f %s",
+                result.calibratedSpeed, result.calibratedCutoff, result.move.isTurn()?"deg/s, deg":"in/s, in");
         if (result.move.isTurn()) {
             active.telemetry.addData("Turn (deg) target / measured", "%+.1f / %+.1f",
                     result.move.turnDegrees, result.turnDegrees);

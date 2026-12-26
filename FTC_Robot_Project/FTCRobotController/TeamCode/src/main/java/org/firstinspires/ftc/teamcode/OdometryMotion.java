@@ -126,6 +126,17 @@ public final class OdometryMotion {
         public double turnDegrees;
         public double peakCenterTravel;
         public double peakWheelPower;
+        public boolean adaptiveTranslation;
+        public double approachVoltage = Double.NaN;
+        public double approachSpeed;
+        public double approachBoost;
+        public double peakApproachBoost;
+        public double approachRequested;
+        public double approachApplied;
+        public double approachBrakeMargin;
+        public boolean calibratedBraking;
+        public double calibratedSpeed;
+        public double calibratedCutoff;
 
         private Result(Move move, Pose2d start) {
             this.move = move;
@@ -279,6 +290,18 @@ public final class OdometryMotion {
         ElapsedTime timer = new ElapsedTime();
         double checkpointTime = 0;
         double checkpointProgress = 0;
+        // Scope the experiment to individual Blocks translations (relative and field).
+        // Joined paths and all turn controllers retain their established behavior.
+        AdaptiveTranslation adaptive = blocksStartup && profile == null && !turning
+                ? new AdaptiveTranslation() : null;
+        double previousPower = 0;
+        // V7: use identified braking only on individual Blocks moves within tested power range.
+        boolean calibrated = blocksStartup && profile == null && move.maxWheelPower <= 0.35;
+        CalibratedDynamics.SpeedWindow speedWindow = new CalibratedDynamics.SpeedWindow();
+        if (adaptive != null) {
+            result.adaptiveTranslation = true;
+            adaptive.setVoltage(drive.voltageSensor.getVoltage());
+        }
         while (sample(result, cancel)) {
             double elapsed = timer.seconds();
             DriveSetpoint setpoint = profile == null ? null : profile.apply(result.pose);
@@ -299,9 +322,36 @@ public final class OdometryMotion {
                 result.status = "Aborted - robot moved off course";
                 return false;
             }
-            if (remaining <= brakeMargin) {
-                return true;
+            if (adaptive != null) {
+                if (adaptive.observe(elapsed, progress, remaining, previousPower,
+                        Math.min(move.cruisePower, move.maxWheelPower))) {
+                    adaptive.setVoltage(drive.voltageSensor.getVoltage());
+                }
+                result.approachVoltage = adaptive.voltage();
+                result.approachSpeed = adaptive.velocity();
+                result.approachBoost = adaptive.boost();
+                result.peakApproachBoost = Math.max(result.peakApproachBoost, adaptive.boost());
+                result.approachBrakeMargin = adaptive.brakeMargin(brakeMargin);
             }
+            double cutoff = adaptive == null ? brakeMargin : result.approachBrakeMargin;
+            if (calibrated) {
+                speedWindow.update(elapsed, progress);
+                // Default to legacy margin if a long control-loop delay makes speed stale.
+                if (speedWindow.valid()) {
+                    double h = result.pose.heading.toDouble();
+                    double forward = move.axisX * Math.cos(h) + move.axisY * Math.sin(h);
+                    double left = -move.axisX * Math.sin(h) + move.axisY * Math.cos(h);
+                    cutoff = turning ? CalibratedDynamics.turnCutoff(speedWindow.speed(), turnDirection)
+                            : CalibratedDynamics.translationCutoff(speedWindow.speed(), forward, left);
+                    result.calibratedBraking = true;
+                    result.calibratedSpeed = speedWindow.speed();
+                    result.calibratedCutoff = cutoff;
+                } else {
+                    result.calibratedBraking = false;
+                }
+            }
+            if (adaptive != null) result.approachBrakeMargin = cutoff;
+            if (remaining <= cutoff) return true;
             if (elapsed >= timeLimit) {
                 result.status = "Aborted - time limit";
                 return false;
@@ -326,8 +376,15 @@ public final class OdometryMotion {
                 double axisY = setpoint == null ? move.axisY : setpoint.tangent.y;
                 double fieldX = axisX - axisY * correction;
                 double fieldY = axisY + axisX * correction;
-                double requested = move.forwardDrive ? Math.max(0.12, 0.035 * remaining)
+                double requested = move.forwardDrive ? Math.max(blocksStartup ? 0.18 : 0.12, 0.035 * remaining)
                         : Math.max(0.24, 0.045 * remaining);
+                if (adaptive != null) {
+                    double heading = result.pose.heading.toDouble();
+                    double cos = Math.cos(heading), sin = Math.sin(heading);
+                    requested = adaptive.requested(remaining, fieldX * cos + fieldY * sin,
+                            fieldY * cos - fieldX * sin, move.forwardDrive);
+                    result.approachRequested = requested;
+                }
                 double driveLimit = setpoint == null ? move.cruisePower : setpoint.drivePower;
                 double power = Math.min(ramp, Math.min(driveLimit, requested));
                 if (setpoint != null) {
@@ -339,6 +396,10 @@ public final class OdometryMotion {
                         ? translation(result, fieldX, fieldY, power)
                         : translation(result.pose.heading.toDouble(), fieldX, fieldY, power,
                                 clip(0.018 * headingError, setpoint.turnPower), setpoint.wheelPower);
+                if (adaptive != null) {
+                    previousPower = Math.abs(command.linearVel.x) + Math.abs(command.linearVel.y);
+                    result.approachApplied = previousPower;
+                }
                 applyPower(result, command);
             }
             show.accept(result);

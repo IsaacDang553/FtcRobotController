@@ -1,0 +1,22 @@
+V10.3.7 - Three Ball RPM Fix (experimental stationary lab)
+Back up current TeamCode. Merge TeamCode folder; replace HomeShotLab.java and
+advanced/HomeShotRoutine.java; add advanced/HomeLabVoltageController.java.
+Requires installed V10.3.6 HomeShotSequence.java and V10.3.5 HomeShotInput.java,
+and existing AdvancedSettings.java. Existing shared controller and Blocks unchanged.
+Rebuild/deploy and choose V10.3.7 - Three Ball RPM Fix in Diagnostics.
+Controls: tap RB to start/stop, hold A to request feed at readiness, release A to
+stop feeding; X per observed exit, B per failed attempt; BACK stops. Third exit
+triggers final recovery then shutdown. Adjust feed cap only while stopped.
+Stationary supervised lab only. Verify mechanism ratings, safe backstop, and feed
+cap with builder. No reloading while energized or forcing jams. 2350 raw RPM guard,
+20.5 s session cap and previous voltage/current protections retained. No automatic
+restart after fault. Stop and export if fault occurs. Intake stays off.
+Lab-only provisional retune: nominal feedforward 6.05 V, KP .006 V/RPM,
+KI .0005 V/(RPM*s), integral bound +/- .20 V, above-target raw feedback and soft
+voltage cap, 6 V/s rise limit, 6.65 V and 56% duty ceiling. No new plant identification
+or loaded model fit. Synthetic first-order sensitivity sweep (not hardware data)
+108 cases reached readiness; maximum simulated quantized RPM 2314.3. Simulation
+uses approximate plant gain 685 RPM/V, varied equilibrium voltage and time constant,
+artificial 120 RPM disturbances. Does not prove hardware safety or loaded readiness.
+Compiled changed Java against archived SDK and existing dependencies (not full Gradle).
+Test unloaded first, then proceed only if stable. Export via R3 after STOP/cooldown.

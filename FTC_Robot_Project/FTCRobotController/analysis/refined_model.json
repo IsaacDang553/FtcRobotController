@@ -1,0 +1,21 @@
+{
+  "trials": 12,
+  "duty_levels": [
+    0.25,
+    0.35,
+    0.45,
+    0.5
+  ],
+  "gain_rpm_per_volt": 431.33195329718535,
+  "dead_voltage": 1.2378137175023807,
+  "powered_tau_s": 2.523117895940681,
+  "coast_tau_s": 7.479506891390878,
+  "mean_fit_rmse_rpm": 35.91542717507298,
+  "mean_holdout_rmse_rpm": 40.2599242593606,
+  "highest_observed_rpm": 2057.143,
+  "highest_observed_effective_voltage": 6.249,
+  "voltage_for_2250_rpm_candidate": null,
+  "candidate_kp_volts_per_rpm": 0.0023183999987847074,
+  "candidate_ki_volts_per_rpm_s": 0.000918863126655582,
+  "warning": "Open-loop effective voltage model, not a validated motor electrical model. No extrapolation beyond measured RPM/duty; production PI not installed."
+}

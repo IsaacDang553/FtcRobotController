@@ -1,0 +1,1 @@
+package org.firstinspires.ftc.teamcode; import com.acmerobotics.roadrunner.Pose2d; import com.qualcomm.robotcore.hardware.IMU; abstract class PinpointLocalizer implements MecanumDrive.Localizer {void useHubYaw(IMU i,Pose2d p){}}
