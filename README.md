@@ -8,9 +8,9 @@ We use an FTC mecanum robot to study how battery voltage, measured speed and the
 
 ## Project credits
 
-**Isaac Dang (@IsaacDang553)** is the primary contributor to the team's custom robotics work. He led the programming and physical testing, identified the engineering problems, supplied the team's experimental data and made the technical decisions about which approaches to pursue.
+**Isaac Dang (@IsaacDang553)** led the team's custom robotics project from the first engineering questions through implementation and testing. As the primary contributor, he directed the programming, ran physical tests, supplied the experimental data and decided which designs to pursue.
 
-OpenAI ChatGPT helped plan the research and interpret results. OpenAI Codex provided substantial assistance with implementation, debugging, numerical analysis, automated tests and repository tooling. Both tools helped draft documentation. The team builds on the FIRST FTC SDK and Road Runner.
+Isaac worked hand in hand with OpenAI Codex on implementation, debugging, numerical analysis, automated tests and repository tooling. Codex contributed substantially to that work. OpenAI ChatGPT helped plan the research and interpret results. Both tools helped draft documentation. The team builds on the FIRST FTC SDK and Road Runner.
 
 ## Start here
 

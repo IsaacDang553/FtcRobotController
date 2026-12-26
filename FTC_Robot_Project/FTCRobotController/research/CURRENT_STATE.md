@@ -2,7 +2,7 @@
 
 **Physical work and unified lab development remain paused.** The transfer has changed. Its replacement profile is unverified. No powered use or calibration carryover.
 
-**Engineering handoff.** [Local tools](../../../docs/TOOLS.md) and [checks](../../../docs/REVIEW.md) are available. Use `ftc.cmd context resume` at the Git root. Keep the engineering branch private. GitHub publication was declined. No push, tag publication or release without fresh approval.
+**Engineering handoff.** [Local tools](../../../docs/TOOLS.md) and [checks](../../../docs/REVIEW.md) are available. Use `ftc.cmd context resume` at the Git root. Keep the engineering branch private. This review branch and the four historical milestone tags are public. Keep private data and development history separate. Further publication and releases require approval.
 
 Start with the
 [master checklist and exact handoff](laboratory/CHECKLIST.md). The new laboratory

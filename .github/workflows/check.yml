@@ -9,19 +9,36 @@ jobs:
   verify:
     runs-on: windows-latest
     timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager "platforms;android-34" "build-tools;35.0.0"
+      - name: Check the runner Android SDK
+        shell: pwsh
+        run: |
+          $sdk = $env:ANDROID_HOME
+          if (!$sdk -or !(Test-Path -LiteralPath $sdk)) { throw 'Runner Android SDK missing' }
+          $required = @{
+            'platforms;android-34' = 'platforms/android-34/android.jar'
+            'build-tools;35.0.0' = 'build-tools/35.0.0/apksigner.bat'
+          }
+          foreach ($package in $required.Keys) {
+            $file = Join-Path $sdk $required[$package]
+            if (Test-Path -LiteralPath $file) { continue }
+            & "$sdk/cmdline-tools/latest/bin/sdkmanager.bat" "--sdk_root=$sdk" $package
+            if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $file)) {
+              throw "Missing SDK package $package"
+            }
+          }
       - run: python -m pip install -r tools/requirements.txt
       - run: python -B tools/docs.py
       - run: python -B tools/check.py
@@ -35,7 +52,7 @@ jobs:
           & "$env:ANDROID_HOME/build-tools/35.0.0/apksigner.bat" verify $apk
           if ($LASTEXITCODE) { exit 1 }
           (Get-FileHash $apk).Hash | Set-Content "$apk.sha256"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: development-debug-${{ github.sha }}
           path: FTC_Robot_Project/FTCRobotController/TeamCode/build/outputs/apk/debug/TeamCode-debug.apk*
