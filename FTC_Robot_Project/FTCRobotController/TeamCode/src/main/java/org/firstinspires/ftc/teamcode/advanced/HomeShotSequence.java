@@ -27,7 +27,7 @@ public final class HomeShotSequence {
         if(state==State.FEED){
             if(raw<1500||filtered<1500){abort("Severe RPM drop");return 0;}
             if(!Double.isFinite(appliedAt)){abort("Missing feed command acknowledgement");return 0;}
-            if(finalRecovery||t-appliedAt>=pulse||!aHeld){completed++;steady=Double.NaN;ready=false;state=State.RECOVER;releaseRequired=aHeld;reason=finalRecovery?"Three exits marked; final recovery":t-appliedAt>=pulse?"Cap reached; release A":"A released; recovering";return 0;}
+            if(finalRecovery||t-appliedAt>=pulse||!aHeld){finishFeed(aHeld);return 0;}
             return 1;
         }
         if(band){if(Double.isNaN(steady))steady=t;}else steady=Double.NaN;
@@ -39,6 +39,11 @@ public final class HomeShotSequence {
         if(!aHeld){reason="READY: hold A";return 0;}
         if(t+.10>=deadline){abort("Insufficient time for another pulse");return 0;}
         started++;state=State.FEED;reason="FEEDING: release A at exit";appliedAt=Double.NaN;steady=Double.NaN;ready=false;return 1;
+    }
+    void finishFeed(boolean held){
+        if(!feeding()||!Double.isFinite(appliedAt))throw new IllegalStateException("Feed was not acknowledged");
+        completed++;steady=Double.NaN;ready=false;state=State.RECOVER;releaseRequired=held;
+        reason=finalRecovery?"Three exits marked; final recovery":held?"Cap reached; release A":"A released; recovering";
     }
     public boolean feeding(){return state==State.FEED;}
     public void acknowledgeOn(double t){if(state!=State.FEED||Double.isFinite(appliedAt)||!Double.isFinite(t)||t<last||t>=deadline)throw new IllegalStateException("Invalid command timestamp");appliedAt=t;}
