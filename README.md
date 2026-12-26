@@ -6,6 +6,12 @@ We use an FTC mecanum robot to study how battery voltage, measured speed and the
 
 [Engineering commands and skills](docs/TOOLS.md) · [Build and review](CONTRIBUTING.md) · [V10.3.9 release guide](docs/RELEASES.md) · [History](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Research notebook](FTC_Robot_Project/FTCRobotController/research/CURRENT_STATE.md)
 
+## Project credits
+
+**Isaac Dang (@IsaacDang553)** is the primary contributor to the team's custom robotics work. He led the programming and physical testing, identified the engineering problems, supplied the team's experimental data and made the technical decisions about which approaches to pursue.
+
+OpenAI ChatGPT helped plan the research and interpret results. OpenAI Codex provided substantial assistance with implementation, debugging, numerical analysis, automated tests and repository tooling. Both tools helped draft documentation. The team builds on the FIRST FTC SDK and Road Runner.
+
 ## Start here
 
 Clone the repository and open [FTC_Robot_Project/FTCRobotController](FTC_Robot_Project/FTCRobotController) in Android Studio. The repository root holds this guide, automation and desktop tools. The nested SDK README describes FIRST releases. For the tested baseline select `team-v10.3.9` in a separate clone. The stable reference is a stationary diagnostic program. A higher number or a Driver Station menu name does not establish field readiness.

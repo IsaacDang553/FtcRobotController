@@ -1,6 +1,10 @@
 # FTC research notebook | 2026-12-13
 
-**PAUSED by user. Resume only on explicit request.** Start with the
+**Physical work and unified lab development remain paused.** The transfer has changed. Its replacement profile is unverified. No powered use or calibration carryover.
+
+**Engineering handoff.** [Local tools](../../../docs/TOOLS.md) and [checks](../../../docs/REVIEW.md) are available. Use `ftc.cmd context resume` at the Git root. Keep the engineering branch private. GitHub publication was declined. No push, tag publication or release without fresh approval.
+
+Start with the
 [master checklist and exact handoff](laboratory/CHECKLIST.md). The new laboratory
 is incomplete. A subsequent isolated debug build of 936d2e6 passed. No deployment or physical authorization.
 
@@ -45,8 +49,7 @@ V10.3.9 at c63ab0e remains the physical reference. Transfer optimization is defe
 
 ## Priority order
 
-**Hardware change reported by the team.** The current replacement is unidentified.
-Core Hex is historical only. Disable powered use pending configuration and approval.
+Core Hex is historical only. Confirm the motor, gearing, encoder and wiring with the builder.
 Two V10.3.9 sessions have been [replayed](offline/README.md). A direct-drive HD Hex remains a hypothesis. No powered replacement test implementation or use until
 mechanical confirmation. Existing feed commands and approvals cannot carry over.
 

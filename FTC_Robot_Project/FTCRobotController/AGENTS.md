@@ -1,10 +1,10 @@
 # FTC research engineering
 
-Transfer hardware changed. No carryover of historical calibration. From the Git root use `ftc.cmd context TOPIC` and consult relevant sections of [current evidence and index](research/CURRENT_STATE.md) and [test protocol](research/TESTING_PROTOCOL.md).
+Follow the [root workflow](../../AGENTS.md). Transfer hardware changed. No carryover of historical calibration. Consult relevant sections of [current evidence and index](research/CURRENT_STATE.md) and [test protocol](research/TESTING_PROTOCOL.md).
 The Gradle project here is nested below the Git root. Use TeamCode/src/main/java,
 never the archived TeamCode/TeamCode copy. Older replacement instructions are historical.
 
-- Inspect Git, actual code, applicable hardware configuration and raw trials first. Keep
+- Inspect the relevant diff, code and configuration. For empirical claims check the source trials locally. Keep
   working revisions recoverable. Preserve failures, measurements, and historical programs.
   Do not deploy, push, delete history, reorganize active source or hide diagnostics without approval.
 - Separate measured data, simulation, mathematical prediction, and proposals. Document
